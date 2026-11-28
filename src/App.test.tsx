@@ -91,3 +91,32 @@ it('кнопка звука на тренировке возвращает по�
   fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }))
   expect(localStorage.getItem('setgo-sound')).toBe('playback')
 })
+
+it('в альбомной ориентации — крупная раскладка: назад, пауза, вперёд', () => {
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('orientation: landscape'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  expect(screen.getByRole('heading', { name: 'Подготовка' })).toBeTruthy()
+  expect(document.querySelector('.linfo')!.textContent).toBe('Осталось04:00')
+  expect(document.querySelector('.lnext')!.textContent).toBe('Работа: 00:20')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
+  expect(screen.getByRole('heading', { name: 'Работа' })).toBeTruthy()
+  expect(document.querySelector('.lnext')!.textContent).toBe('Отдых: 00:10')
+
+  // «Назад» позже 2 секунд — к началу текущего блока, сразу после — на предыдущий.
+  act(() => vi.advanceTimersByTime(5_000))
+  expect(document.querySelector('.ltime > span')!.textContent).toBe('00:15')
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
+  expect(document.querySelector('.ltime > span')!.textContent).toBe('00:20')
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
+  expect(screen.getByRole('heading', { name: 'Подготовка' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Пауза' }))
+  expect(screen.getByRole('button', { name: 'Продолжить' })).toBeTruthy()
+})
