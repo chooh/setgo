@@ -60,9 +60,11 @@ export function Setup({ settings, onChange, onStart }: Props) {
         <span>Всего блоков: {blocks.length}</span>
         <strong>{fmt(totalSeconds(blocks))}</strong>
       </div>
-      <button className="start" onClick={onStart}>
-        Начать
-      </button>
+      <div className="startbar">
+        <button className="start" onClick={onStart}>
+          Начать
+        </button>
+      </div>
     </section>
   )
 }

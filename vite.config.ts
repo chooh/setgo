@@ -60,5 +60,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
+    // Не заходить в .direnv: там копии исходников flake-входов, включая nixpkgs.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })
