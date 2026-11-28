@@ -2,10 +2,16 @@ import type { Block } from './workout'
 
 export type TickResult = { finished: boolean; changed: boolean }
 
+/** Всё, что нужно, чтобы продолжить тренировку после перезапуска приложения. */
+export type TimerState = { idx: number; endAt: number; paused: boolean; pausedRem: number }
+
 /**
- * Часы тренировки без привязки к UI: время задаётся снаружи (performance.now()),
- * поэтому логику можно проверить в тестах. Если вкладка спала дольше одного блока,
+ * Часы тренировки без привязки к UI: время (Date.now(), мс) передаётся снаружи,
+ * поэтому логику можно проверить в тестах. Если приложение спало дольше одного блока,
  * advance() перескакивает сразу на актуальный.
+ *
+ * Именно Date.now(), а не performance.now(): монотонные часы на iOS, по-видимому,
+ * стоят, пока телефон спит, и время в снимке переживает перезапуск приложения.
  */
 export class WorkoutTimer {
   readonly blocks: Block[]
@@ -20,6 +26,24 @@ export class WorkoutTimer {
     this.blocks = blocks
     this.suffix = new Array<number>(blocks.length + 1).fill(0)
     for (let i = blocks.length - 1; i >= 0; i--) this.suffix[i] = this.suffix[i + 1]! + blocks[i]!.d
+  }
+
+  static restore(blocks: Block[], s: TimerState): WorkoutTimer {
+    const t = new WorkoutTimer(blocks)
+    t.idx = s.idx
+    t.endAt = s.endAt
+    t.paused = s.paused
+    t.pausedRem = s.pausedRem
+    return t
+  }
+
+  snapshot(): TimerState {
+    return { idx: this.idx, endAt: this.endAt, paused: this.paused, pausedRem: this.pausedRem }
+  }
+
+  /** Когда закончится вся тренировка, если не ставить на паузу. */
+  get finishAt(): number {
+    return this.endAt + this.suffix[this.idx + 1]! * 1000
   }
 
   get current(): Block {

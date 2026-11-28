@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { CloseIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
 import { changeBeep, countBeep, ensureAudio } from '../sound'
 import { WorkoutTimer } from '../timer'
-import { useWakeLock } from '../wakeLock'
+import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import { NAMES, blockMeta, fmt, type Block, type Settings } from '../workout'
 
 type Props = {
   settings: Settings
-  blocks: Block[]
+  timer: WorkoutTimer
   soundOn: boolean
   onToggleSound: () => void
+  /** Пауза или переход между блоками — состояние таймера нужно сохранить. */
+  onChange: () => void
   onFinish: (total: number) => void
   onExit: () => void
 }
@@ -21,12 +23,8 @@ const MAX_LATER = 3
 
 type Slot = 'cur' | 'next' | 'later' | 'gone'
 
-export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit }: Props) {
-  const [timer] = useState(() => {
-    const t = new WorkoutTimer(blocks)
-    t.start(performance.now())
-    return t
-  })
+export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinish, onExit }: Props) {
+  const blocks = timer.blocks
   const [, rerender] = useReducer((x: number) => x + 1, 0)
   const ribbonRef = useRef<HTMLDivElement>(null)
   const fillRef = useRef<HTMLDivElement>(null)
@@ -38,7 +36,7 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
     finishRef.current = onFinish
   })
 
-  useWakeLock()
+  const wake = useWakeLock()
 
   // Высота ленты задаёт высоту текущего блока.
   useLayoutEffect(() => {
@@ -61,7 +59,7 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
   useEffect(() => {
     const tick = () => {
       if (timer.paused) return
-      const now = performance.now()
+      const now = Date.now()
       const { finished, changed } = timer.advance(now)
       if (finished) {
         clearInterval(interval)
@@ -82,7 +80,7 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
     }
     let raf = 0
     const draw = () => {
-      if (fillRef.current) fillRef.current.style.transform = `scaleY(${timer.progress(performance.now())})`
+      if (fillRef.current) fillRef.current.style.transform = `scaleY(${timer.progress(Date.now())})`
       raf = requestAnimationFrame(draw)
     }
     const interval = setInterval(tick, 50)
@@ -94,19 +92,21 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
   }, [timer])
 
   const togglePause = () => {
-    ensureAudio()
-    timer.togglePause(performance.now())
-    sync(performance.now())
+    timer.togglePause(Date.now())
+    onChange()
+    sync(Date.now())
   }
   const next = () => {
-    if (!timer.jump(timer.idx + 1, performance.now())) return finishRef.current(timer.total)
+    if (!timer.jump(timer.idx + 1, Date.now())) return finishRef.current(timer.total)
     lastBeep.current = null
-    sync(performance.now())
+    onChange()
+    sync(Date.now())
   }
   const prev = () => {
-    timer.back(performance.now())
+    timer.back(Date.now())
     lastBeep.current = null
-    sync(performance.now())
+    onChange()
+    sync(Date.now())
   }
 
   const actions = useRef({ togglePause, next, prev })
@@ -125,7 +125,7 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const now = performance.now()
+  const now = Date.now()
   const idx = timer.idx
   const cur = timer.current
   const sec = Math.ceil(timer.remaining(now) / 1000)
@@ -147,7 +147,17 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
   }
 
   return (
-    <section className="screen" id="run" aria-label="Тренировка">
+    <section
+      className="screen"
+      id="run"
+      aria-label="Тренировка"
+      // Любое касание — жест пользователя: им можно включить звук и запрет гаснуть экрану,
+      // если приложение перезапустилось посреди тренировки или система отпустила запрет.
+      onClickCapture={() => {
+        ensureAudio()
+        acquireWakeLock()
+      }}
+    >
       <header className="runbar">
         <CloseButton onConfirm={onExit} />
         <div className="remain">
@@ -168,6 +178,11 @@ export function Run({ settings, blocks, soundOn, onToggleSound, onFinish, onExit
 
       <div id="ribbon" ref={ribbonRef} className={timer.paused ? 'paused' : undefined}>
         <div className="pausebadge">Пауза</div>
+        {(wake === 'failed' || wake === 'unsupported') && (
+          <div className="wakehint" role="status">
+            {wake === 'failed' ? 'Экран может погаснуть — коснитесь экрана' : 'Экран может погаснуть'}
+          </div>
+        )}
         {visible.map(({ b, i, slot, h }) => {
           const isCur = slot === 'cur'
           const beat = isCur && !timer.paused && sec >= 1 && sec <= 3

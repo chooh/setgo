@@ -51,4 +51,19 @@ describe('WorkoutTimer', () => {
     t.start(0)
     expect(t.jump(4, 0)).toBe(false)
   })
+
+  it('снимок восстанавливает таймер, в том числе на паузе', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    t.advance(12_000)
+    const r = WorkoutTimer.restore(blocks, JSON.parse(JSON.stringify(t.snapshot())))
+    expect(r.idx).toBe(1)
+    expect(r.remaining(12_000)).toBe(18_000)
+    expect(r.finishAt).toBe(60_000)
+
+    t.togglePause(15_000)
+    const p = WorkoutTimer.restore(blocks, t.snapshot())
+    expect(p.paused).toBe(true)
+    expect(p.remaining(999_999)).toBe(15_000)
+  })
 })

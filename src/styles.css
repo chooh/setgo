@@ -484,6 +484,23 @@ button:focus-visible {
   font-size: 13px;
   z-index: 2;
 }
+.wakehint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: center;
+  z-index: 2;
+  pointer-events: none;
+}
 #ribbon.paused .pausebadge {
   display: block;
 }

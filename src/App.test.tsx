@@ -7,7 +7,7 @@ const current = () => document.querySelector('.blk.cur')!.textContent
 
 beforeEach(() => {
   localStorage.clear()
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -58,4 +58,17 @@ it('выход из тренировки требует подтверждени
   fireEvent.click(close)
   fireEvent.click(close)
   expect(screen.getByRole('button', { name: 'Начать' })).toBeTruthy()
+})
+
+it('после перезапуска приложения тренировка продолжается с того же места', () => {
+  const first = render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(5_000))
+  first.unmount() // iOS выгрузила приложение
+
+  vi.setSystemTime(Date.now() + 20_000) // экран был заблокирован 20 секунд
+  render(<App />)
+  expect(current()).toContain('Раунд 1 из 8') // 5 + 20 = 25 с: подготовка (10) позади, работа идёт 15-ю секунду
+  expect(current()).toContain('00:05')
 })

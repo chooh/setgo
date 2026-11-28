@@ -1,0 +1,41 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, it } from 'vitest'
+import { loadRun, saveRun } from './savedRun'
+import { WorkoutTimer } from './timer'
+import { build, type Settings } from './workout'
+
+const settings: Settings = { prep: 10, work: 20, rest: 10, rounds: 2, cycles: 1, cycleRest: 0 } // 60 с
+const started = (at: number) => {
+  const t = new WorkoutTimer(build(settings))
+  t.start(at)
+  return t
+}
+
+beforeEach(() => localStorage.clear())
+
+it('без сохранённой тренировки — ничего', () => {
+  expect(loadRun(0)).toBeNull()
+})
+
+it('идущая тренировка продолжается по реальному времени', () => {
+  saveRun(settings, started(1_000_000))
+  const r = loadRun(1_000_000 + 45_000)
+  expect(r?.name).toBe('run')
+  if (r?.name === 'run') expect(r.timer.idx).toBe(3)
+})
+
+it('закончившаяся недавно — итог, давно — настройки', () => {
+  saveRun(settings, started(0))
+  expect(loadRun(60_000 + 60_000)).toMatchObject({ name: 'done', total: 60 })
+  expect(localStorage.getItem('setgo-run')).toBeNull()
+
+  saveRun(settings, started(0))
+  expect(loadRun(60_000 + 31 * 60_000)).toBeNull()
+})
+
+it('испорченная запись игнорируется', () => {
+  localStorage.setItem('setgo-run', '{"settings":{"rounds":2},"timer":{"idx":99}}')
+  expect(loadRun(0)).toBeNull()
+  localStorage.setItem('setgo-run', 'not json')
+  expect(loadRun(0)).toBeNull()
+})
