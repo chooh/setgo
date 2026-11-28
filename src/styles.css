@@ -316,6 +316,19 @@ button:focus-visible {
   padding-top: 12px;
   background: linear-gradient(to bottom, transparent, var(--bg) 12px);
 }
+/* Тикающее время: каждый символ в ячейке фиксированной ширины (см. Clock.tsx).
+   0,55em — самая широкая цифра Oswald 700 («0»), 0,28em — двоеточие. */
+.clock {
+  display: inline-flex;
+}
+.clock > .dig {
+  width: 0.55em;
+  text-align: center;
+}
+.clock > .sep {
+  width: 0.28em;
+  text-align: center;
+}
 .start {
   width: 100%;
   padding: 18px;
@@ -386,7 +399,7 @@ button:focus-visible {
   font-size: 12px;
   margin-bottom: 2px;
 }
-.remain span {
+.remain > span {
   font-family: var(--display);
   font-weight: 600;
   font-size: 30px;
@@ -477,7 +490,7 @@ button:focus-visible {
   display: block;
   font-family: var(--display);
   font-weight: 700;
-  font-size: min(36vw, 24vh, 210px);
+  font-size: min(34vw, 24vh, 190px);
   line-height: 0.95;
   font-variant-numeric: tabular-nums;
   letter-spacing: -1px;
@@ -838,8 +851,11 @@ button:focus-visible {
   line-height: 1.05;
   text-transform: uppercase;
 }
-.linfo span {
+.linfo > span {
   display: block;
+}
+.linfo > .clock {
+  display: flex;
 }
 .llabel {
   margin: 0;

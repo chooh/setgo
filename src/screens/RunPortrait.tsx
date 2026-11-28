@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
 import { NAMES, blockMeta, fmt, type Block } from '../workout'
 import { CloseButton } from './CloseButton'
@@ -53,7 +54,7 @@ export function RunPortrait(v: RunView) {
         <CloseButton onConfirm={v.onExit} />
         <div className="remain">
           <small>Осталось</small>
-          <span>{fmt(v.remaining)}</span>
+          <Clock seconds={v.remaining} />
         </div>
         <button className="iconbtn" aria-label={v.soundOn ? 'Выключить звук' : 'Включить звук'} onClick={v.onToggleSound}>
           <SoundIcon on={v.soundOn} />
@@ -81,7 +82,7 @@ export function RunPortrait(v: RunView) {
               <div className="tag">Далее</div>
               <div className="lbl">{NAMES[b.t]}</div>
               <div className={'time' + (beat ? ' beat' : '')} key={isCur ? sec : 'time'}>
-                {fmt(isCur ? sec : b.d)}
+                {isCur ? <Clock seconds={sec} /> : fmt(b.d)}
               </div>
               <div className="meta">{blockMeta(b, settings)}</div>
               <div className="dur">{fmt(b.d)}</div>

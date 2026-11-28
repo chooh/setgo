@@ -30,7 +30,7 @@ it('настройка → тренировка → завершение', () =>
 
   fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
   expect(current()).toContain('Приготовьтесь')
-  expect(screen.getByText('04:00')).toBeTruthy()
+  expect(document.querySelector('.remain .clock')!.textContent).toBe('04:00')
 
   act(() => vi.advanceTimersByTime(10_100))
   expect(current()).toContain('Раунд 1 из 8')
@@ -71,6 +71,13 @@ it('после перезапуска приложения тренировка 
   render(<App />)
   expect(current()).toContain('Раунд 1 из 8') // 5 + 20 = 25 с: подготовка (10) позади, работа идёт 15-ю секунду
   expect(current()).toContain('00:05')
+})
+
+it('тикающее время разложено по ячейкам фиксированной ширины', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const cells = [...document.querySelectorAll('.blk.cur .clock > span')].map(c => `${c.className}:${c.textContent}`)
+  expect(cells).toEqual(['dig:0', 'dig:0', 'sep::', 'dig:1', 'dig:0'])
 })
 
 it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {

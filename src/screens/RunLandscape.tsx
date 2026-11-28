@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon } from '../icons'
 import { NAMES, fmt } from '../workout'
 import { CloseButton } from './CloseButton'
@@ -23,7 +24,7 @@ export function RunLandscape(v: RunView) {
           <CloseButton onConfirm={v.onExit} className="lbtn" />
           <div className="linfo">
             <span>Осталось</span>
-            <span>{fmt(v.remaining)}</span>
+            <Clock seconds={v.remaining} />
           </div>
         </div>
         <h1 className="llabel" style={{ '--chars': NAMES[cur.t].length } as CSSProperties}>
@@ -45,7 +46,7 @@ export function RunLandscape(v: RunView) {
       <div className="ltime">
         <div className="lfill" ref={v.fillRef} style={{ '--progress': v.progress } as CSSProperties} />
         <span className={beat ? 'beat' : undefined} key={sec}>
-          {fmt(sec)}
+          <Clock seconds={sec} />
         </span>
         {v.hints}
       </div>
