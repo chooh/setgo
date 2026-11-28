@@ -1,11 +1,9 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer } from '../timer'
-import { useMediaQuery } from '../useMediaQuery'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import type { Settings } from '../workout'
-import { RunLandscape } from './RunLandscape'
-import { RunPortrait } from './RunPortrait'
+import { RunBoard } from './RunBoard'
 import type { RunView } from './runView'
 
 type Props = {
@@ -19,12 +17,9 @@ type Props = {
   onExit: () => void
 }
 
-/** Альбомная раскладка: iPad и iPhone в горизонтальном положении. */
-const LANDSCAPE = '(orientation: landscape) and (min-width: 600px)'
-
 /**
  * Экран тренировки: таймер, звуковые сигналы, клавиатура и обработчики.
- * Рисуют раскладки RunPortrait и RunLandscape — по ориентации экрана.
+ * Рисует табло RunBoard — одно для обеих ориентаций, различаются только стили.
  */
 export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinish, onExit }: Props) {
   const [, rerender] = useReducer((x: number) => x + 1, 0)
@@ -38,7 +33,6 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
 
   const wake = useWakeLock()
   const audio = useAudioStatus()
-  const landscape = useMediaQuery(LANDSCAPE)
 
   // Перерисовываем React только когда меняется видимое: блок, секунда, пауза.
   const sync = (now: number) => {
@@ -73,7 +67,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     }
     let raf = 0
     const draw = () => {
-      // Заполнение текущего блока: вертикальное в портретной раскладке, горизонтальное в альбомной (см. --progress в стилях).
+      // Заполнение текущего блока: сверху вниз в портретной ориентации, слева направо в альбомной (см. --progress в стилях).
       fillRef.current?.style.setProperty('--progress', String(timer.progress(Date.now())))
       raf = requestAnimationFrame(draw)
     }
@@ -153,7 +147,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
 
   return (
     <section
-      className={'screen' + (landscape ? ' landscape' : '')}
+      className="screen"
       id="run"
       aria-label="Тренировка"
       // Любое касание — жест пользователя: им можно включить звук и запрет гаснуть экрану,
@@ -163,7 +157,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         acquireWakeLock()
       }}
     >
-      {landscape ? <RunLandscape {...view} /> : <RunPortrait {...view} />}
+      <RunBoard {...view} />
     </section>
   )
 }

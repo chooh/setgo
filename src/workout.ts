@@ -92,9 +92,3 @@ export function stepped(f: Field, value: number, dir: 1 | -1): number {
 
 export const matchesPreset = (s: Settings, v: Settings) =>
   (Object.keys(v) as (keyof Settings)[]).every(k => s[k] === v[k])
-
-export function blockMeta(b: Block, s: Settings): string {
-  if (b.t === 'prep') return 'Приготовьтесь'
-  if (b.t === 'long') return `Цикл ${b.c} завершён`
-  return `Раунд ${b.r} из ${s.rounds}` + (s.cycles > 1 ? `, цикл ${b.c} из ${s.cycles}` : '')
-}
