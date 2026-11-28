@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LangProvider } from './i18n'
 import { Done } from './screens/Done'
 import { Run } from './screens/Run'
 import { Setup } from './screens/Setup'
@@ -56,44 +57,46 @@ export function App() {
   }
 
   return (
-    <div id="app">
-      {screen.name === 'setup' && (
-        <Setup
-          settings={settings}
-          onChange={setSettings}
-          onStart={start}
-          sound={sound}
-          onSound={changeSound}
-          onUpdate={update.ready ? update.apply : undefined}
-        />
-      )}
-      {screen.name === 'run' && (
-        <Run
-          key={screen.id}
-          settings={screen.settings}
-          timer={screen.timer}
-          soundOn={sound !== 'off'}
-          onToggleSound={() => changeSound(sound === 'off' ? lastAudible.current : 'off')}
-          onChange={() => saveRun(screen.settings, screen.timer)}
-          onFinish={total => {
-            clearRun()
-            finishBeep()
-            setScreen({ name: 'done', settings: screen.settings, total })
-          }}
-          onExit={() => {
-            clearRun()
-            setScreen({ name: 'setup' })
-          }}
-        />
-      )}
-      {screen.name === 'done' && (
-        <Done
-          settings={screen.settings}
-          total={screen.total}
-          onAgain={start}
-          onBack={() => setScreen({ name: 'setup' })}
-        />
-      )}
-    </div>
+    <LangProvider>
+      <div id="app">
+        {screen.name === 'setup' && (
+          <Setup
+            settings={settings}
+            onChange={setSettings}
+            onStart={start}
+            sound={sound}
+            onSound={changeSound}
+            onUpdate={update.ready ? update.apply : undefined}
+          />
+        )}
+        {screen.name === 'run' && (
+          <Run
+            key={screen.id}
+            settings={screen.settings}
+            timer={screen.timer}
+            soundOn={sound !== 'off'}
+            onToggleSound={() => changeSound(sound === 'off' ? lastAudible.current : 'off')}
+            onChange={() => saveRun(screen.settings, screen.timer)}
+            onFinish={total => {
+              clearRun()
+              finishBeep()
+              setScreen({ name: 'done', settings: screen.settings, total })
+            }}
+            onExit={() => {
+              clearRun()
+              setScreen({ name: 'setup' })
+            }}
+          />
+        )}
+        {screen.name === 'done' && (
+          <Done
+            settings={screen.settings}
+            total={screen.total}
+            onAgain={start}
+            onBack={() => setScreen({ name: 'setup' })}
+          />
+        )}
+      </div>
+    </LangProvider>
   )
 }

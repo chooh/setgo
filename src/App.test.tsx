@@ -9,6 +9,7 @@ const clock = () => document.querySelector('.ltime > span')!.textContent
 
 beforeEach(() => {
   localStorage.clear()
+  localStorage.setItem('setgo-lang', 'ru')
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] })
   vi.stubGlobal(
     'ResizeObserver',
@@ -22,6 +23,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 it('настройка → тренировка → завершение', () => {
@@ -129,4 +131,24 @@ it('табло: назад, пауза, вперёд и звук', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }))
   expect(screen.getByRole('button', { name: 'Включить звук' })).toBeTruthy()
   expect(localStorage.getItem('setgo-sound')).toBe('off')
+})
+
+it('смена языка переводит интерфейс и табло', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Язык: Русский' }))
+  fireEvent.click(screen.getByRole('option', { name: /Română/ }))
+  expect(document.documentElement.lang).toBe('ro')
+  expect(screen.getByText('Pregătire')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Începe' }))
+  expect(block()).toBe('Pregătire')
+  expect(screen.getByText('Urmează')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Blocul următor' })).toBeTruthy()
+})
+
+it('без сохранённого выбора язык берётся из браузера', () => {
+  localStorage.removeItem('setgo-lang')
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-AT', 'en'])
+  render(<App />)
+  expect(screen.getByRole('button', { name: 'Starten' })).toBeTruthy()
+  expect(document.title).toBe('SetGo — Intervall-Timer')
 })

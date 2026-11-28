@@ -1,32 +1,34 @@
+import { useT } from '../i18n'
 import { fmt, type Settings } from '../workout'
 
 type Props = { settings: Settings; total: number; onAgain: () => void; onBack: () => void }
 
 export function Done({ settings, total, onAgain, onBack }: Props) {
+  const t = useT()
   return (
-    <section className="screen" id="done" aria-label="Тренировка завершена">
-      <h2>Готово!</h2>
-      <p>Отличная работа, тренировка завершена.</p>
+    <section className="screen" id="done" aria-label={t.doneScreen}>
+      <h2>{t.done}</h2>
+      <p>{t.doneText}</p>
       <div className="donestats">
         <div>
           <strong>{fmt(total)}</strong>
-          <span>время</span>
+          <span>{t.time}</span>
         </div>
         <div>
           <strong>{settings.rounds * settings.cycles}</strong>
-          <span>раундов</span>
+          <span>{t.rounds}</span>
         </div>
         <div>
           <strong>{settings.cycles}</strong>
-          <span>циклов</span>
+          <span>{t.cycles}</span>
         </div>
       </div>
       <div className="btns">
         <button className="start" onClick={onAgain}>
-          Ещё раз
+          {t.again}
         </button>
         <button className="ghost" onClick={onBack}>
-          К настройкам
+          {t.back}
         </button>
       </div>
     </section>

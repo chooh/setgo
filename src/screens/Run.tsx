@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react'
+import { useT } from '../i18n'
 import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
@@ -22,6 +23,7 @@ type Props = {
  * Рисует табло RunBoard — одно для обеих ориентаций, различаются только стили.
  */
 export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinish, onExit }: Props) {
+  const t = useT()
   const [, rerender] = useReducer((x: number) => x + 1, 0)
   const fillRef = useRef<HTMLDivElement>(null)
   const lastBeep = useRef<number | null>(null)
@@ -129,10 +131,10 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     soundOn,
     hints: (
       <div className="hints" role="status">
-        {soundOn && audio === 'locked' && <div className="hint">Звук выключен системой — коснитесь экрана</div>}
+        {soundOn && audio === 'locked' && <div className="hint">{t.soundLocked}</div>}
         {(wake === 'failed' || wake === 'unsupported') && (
           <div className="hint">
-            {wake === 'failed' ? 'Экран может погаснуть — коснитесь экрана' : 'Экран может погаснуть'}
+            {wake === 'failed' ? t.screenMayDimTap : t.screenMayDim}
           </div>
         )}
       </div>
@@ -149,7 +151,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     <section
       className="screen"
       id="run"
-      aria-label="Тренировка"
+      aria-label={t.run}
       // Любое касание — жест пользователя: им можно включить звук и запрет гаснуть экрану,
       // если приложение перезапустилось посреди тренировки или система отпустила запрет.
       onClickCapture={() => {

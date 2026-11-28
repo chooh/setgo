@@ -1,18 +1,23 @@
 import { useState } from 'react'
+import { useT } from './i18n'
 import { DownloadIcon, ShareIcon } from './icons'
 import { promptInstall, useInstallKind } from './install'
 
 export function InstallButton() {
+  const t = useT()
   const kind = useInstallKind()
   const [help, setHelp] = useState(false)
   if (!kind) return null
 
   return (
     <>
-      <button className="install" onClick={() => (kind === 'prompt' ? void promptInstall() : setHelp(true))}>
-        <DownloadIcon />
-        Установить
-      </button>
+      <div className="banner">
+        <span>{t.installBanner}</span>
+        <button className="install" onClick={() => (kind === 'prompt' ? void promptInstall() : setHelp(true))}>
+          <DownloadIcon />
+          {t.install}
+        </button>
+      </div>
       {help && (
         <div className="sheet-backdrop" onClick={() => setHelp(false)}>
           <div
@@ -22,17 +27,17 @@ export function InstallButton() {
             aria-labelledby="install-title"
             onClick={e => e.stopPropagation()}
           >
-            <h3 id="install-title">Установка на iPhone</h3>
+            <h3 id="install-title">{t.installTitle}</h3>
             <ol>
               <li>
-                Нажмите «Поделиться» <ShareIcon /> в панели Safari
+                {t.installShare[0]} <ShareIcon label={t.share} /> {t.installShare[1]}
               </li>
-              <li>Выберите «На экран „Домой“»</li>
-              <li>Нажмите «Добавить»</li>
+              <li>{t.installAdd}</li>
+              <li>{t.installConfirm}</li>
             </ol>
-            <p>SetGo откроется без панелей браузера, будет работать офлайн и не даст экрану погаснуть.</p>
+            <p>{t.installNote}</p>
             <button className="ghost" onClick={() => setHelp(false)} autoFocus>
-              Понятно
+              {t.gotIt}
             </button>
           </div>
         </div>

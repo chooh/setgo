@@ -14,7 +14,6 @@ export type Block = { t: BlockType; d: number; r: number; c: number }
 
 export type Field = {
   k: keyof Settings
-  label: string
   type: 'time' | 'count'
   min: number
   max: number
@@ -24,27 +23,22 @@ export type Field = {
 export const DEFAULTS: Settings = { prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 }
 
 export const FIELDS: Field[] = [
-  { k: 'prep', label: 'Подготовка', type: 'time', min: 0, max: 120, color: 'var(--prep)' },
-  { k: 'work', label: 'Работа', type: 'time', min: 5, max: 3600, color: 'var(--work)' },
-  { k: 'rest', label: 'Отдых', type: 'time', min: 0, max: 600, color: 'var(--rest)' },
-  { k: 'rounds', label: 'Раунды', type: 'count', min: 1, max: 50 },
-  { k: 'cycles', label: 'Циклы', type: 'count', min: 1, max: 20 },
-  { k: 'cycleRest', label: 'Отдых между циклами', type: 'time', min: 0, max: 900, color: 'var(--long)' },
+  { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' },
+  { k: 'work', type: 'time', min: 5, max: 3600, color: 'var(--work)' },
+  { k: 'rest', type: 'time', min: 0, max: 600, color: 'var(--rest)' },
+  { k: 'rounds', type: 'count', min: 1, max: 50 },
+  { k: 'cycles', type: 'count', min: 1, max: 20 },
+  { k: 'cycleRest', type: 'time', min: 0, max: 900, color: 'var(--long)' },
 ]
 
-export const PRESETS: { name: string; v: Settings }[] = [
-  { name: 'Табата', v: { prep: 10, work: 20, rest: 10, rounds: 8, cycles: 1, cycleRest: 60 } },
-  { name: 'HIIT', v: { prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 } },
-  { name: 'Бокс', v: { prep: 10, work: 180, rest: 60, rounds: 12, cycles: 1, cycleRest: 60 } },
-  { name: 'EMOM', v: { prep: 10, work: 60, rest: 0, rounds: 10, cycles: 1, cycleRest: 60 } },
-]
+export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom'
 
-export const NAMES: Record<BlockType, string> = {
-  prep: 'Подготовка',
-  work: 'Работа',
-  rest: 'Отдых',
-  long: 'Длинный отдых',
-}
+export const PRESETS: { id: PresetId; v: Settings }[] = [
+  { id: 'tabata', v: { prep: 10, work: 20, rest: 10, rounds: 8, cycles: 1, cycleRest: 60 } },
+  { id: 'hiit', v: { prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 } },
+  { id: 'boxing', v: { prep: 10, work: 180, rest: 60, rounds: 12, cycles: 1, cycleRest: 60 } },
+  { id: 'emom', v: { prep: 10, work: 60, rest: 0, rounds: 10, cycles: 1, cycleRest: 60 } },
+]
 
 export const COLORS: Record<BlockType, string> = {
   prep: 'var(--prep)',

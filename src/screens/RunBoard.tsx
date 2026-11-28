@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
-import { NAMES, fmt } from '../workout'
+import { useT } from '../i18n'
+import { fmt } from '../workout'
 import { CloseButton } from './CloseButton'
 import { isBeat, type RunView } from './runView'
 
@@ -13,6 +14,7 @@ import { isBeat, type RunView } from './runView'
  * блока строкой ниже кнопок, а «Осталось» переезжает из шапки вниз, между раундом и циклом.
  */
 export function RunBoard(v: RunView) {
+  const t = useT()
   const { settings, sec } = v
   const cur = v.blocks[v.idx]!
   const next = v.blocks[v.idx + 1]
@@ -24,25 +26,25 @@ export function RunBoard(v: RunView) {
       <div className="lhead">
         <div className="lleft">
           <CloseButton onConfirm={v.onExit} />
-          <button className="lbtn" aria-label={v.soundOn ? 'Выключить звук' : 'Включить звук'} onClick={v.onToggleSound}>
+          <button className="lbtn" aria-label={v.soundOn ? t.soundOff : t.soundOn} onClick={v.onToggleSound}>
             <SoundIcon on={v.soundOn} />
           </button>
           <div className="linfo">
-            <span>Осталось</span>
+            <span>{t.left}</span>
             <Clock seconds={v.remaining} />
           </div>
         </div>
-        <h1 className="llabel" style={{ '--chars': NAMES[cur.t].length } as CSSProperties}>
-          {NAMES[cur.t]}
+        <h1 className="llabel" style={{ '--chars': t.blocks[cur.t].length } as CSSProperties}>
+          {t.blocks[cur.t]}
         </h1>
         <div className="lright">
-          <button className="lbtn" aria-label="Предыдущий блок" onClick={v.onPrev}>
+          <button className="lbtn" aria-label={t.prev} onClick={v.onPrev}>
             <PrevIcon />
           </button>
-          <button className="lbtn" aria-label={v.paused ? 'Продолжить' : 'Пауза'} onClick={v.onPause}>
+          <button className="lbtn" aria-label={v.paused ? t.resume : t.pause} onClick={v.onPause}>
             {v.paused ? <PlayIcon /> : <PauseIcon />}
           </button>
-          <button className="lbtn" aria-label="Следующий блок" onClick={v.onNext}>
+          <button className="lbtn" aria-label={t.next} onClick={v.onNext}>
             <NextIcon />
           </button>
         </div>
@@ -57,18 +59,18 @@ export function RunBoard(v: RunView) {
       </div>
 
       <div className="lbar">
-        <div className="lstat round" aria-label={`Раунд ${cur.r} из ${settings.rounds}`}>
+        <div className="lstat round" aria-label={t.roundOf(cur.r, settings.rounds)}>
           {cur.r}
           <small>/{settings.rounds}</small>
         </div>
-        <div className="lup">Далее</div>
+        <div className="lup">{t.upNext}</div>
         <div className="lnext" data-t={next?.t ?? 'fin'}>
-          {next ? `${NAMES[next.t]}: ${fmt(next.d)}` : 'Финиш'}
+          {next ? `${t.blocks[next.t]}: ${fmt(next.d)}` : t.finish}
         </div>
         <div className="lremain">
-          Осталось <Clock seconds={v.remaining} />
+          {t.left} <Clock seconds={v.remaining} />
         </div>
-        <div className="lstat cycle" aria-label={`Цикл ${cur.c} из ${settings.cycles}`}>
+        <div className="lstat cycle" aria-label={t.cycleOf(cur.c, settings.cycles)}>
           {cur.c}
           <small>/{settings.cycles}</small>
         </div>

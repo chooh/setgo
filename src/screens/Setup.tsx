@@ -1,5 +1,7 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useT } from '../i18n'
 import { InstallButton } from '../InstallButton'
+import { LangPicker } from '../LangPicker'
 import type { SoundMode } from '../sound'
 import { COLORS, FIELDS, PRESETS, build, fmt, matchesPreset, stepped, totalSeconds, type Field, type Settings } from '../workout'
 
@@ -13,43 +15,41 @@ type Props = {
   onUpdate?: () => void
 }
 
-const SOUND_MODES: { k: SoundMode; label: string; note: string }[] = [
-  { k: 'off', label: 'Без звука', note: 'Сигналов не будет.' },
-  { k: 'ambient', label: 'Фоновые', note: 'Смешиваются с музыкой из других приложений. В беззвучном режиме не слышно.' },
-  { k: 'playback', label: 'Всегда', note: 'Слышно и в беззвучном режиме, но музыка из других приложений остановится.' },
-]
+const SOUND_MODES: SoundMode[] = ['off', 'ambient', 'playback']
 
 export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }: Props) {
+  const t = useT()
   const blocks = build(settings)
   const change = (f: Field, dir: 1 | -1) => onChange(s => ({ ...s, [f.k]: stepped(f, s[f.k], dir) }))
 
   return (
-    <section className="screen" id="setup" aria-label="Настройка тренировки">
+    <section className="screen" id="setup" aria-label={t.setup}>
       {onUpdate && (
-        <div className="update" role="status">
-          <span>Доступна новая версия</span>
+        <div className="banner" role="status">
+          <span>{t.updateAvailable}</span>
           <button className="chip on" onClick={onUpdate}>
-            Обновить
+            {t.update}
           </button>
         </div>
       )}
+      <InstallButton />
       <div className="top">
         <div className="logo">
           Set<b>Go</b>
           <i className="tri" aria-hidden="true" />
         </div>
-        <InstallButton />
+        <LangPicker />
       </div>
       <p className="tagline">Ready. SetGo.</p>
 
       <div className="presets">
         {PRESETS.map(p => (
           <button
-            key={p.name}
+            key={p.id}
             className={'chip' + (matchesPreset(settings, p.v) ? ' on' : '')}
             onClick={() => onChange(s => ({ ...s, ...p.v }))}
           >
-            {p.name}
+            {t.presets[p.id]}
           </button>
         ))}
       </div>
@@ -67,12 +67,12 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
               className={'dot' + (f.type === 'count' ? ' count' : '')}
               style={f.color ? { background: f.color } : undefined}
             />
-            <span className="flabel">{f.label}</span>
-            <StepButton label={`Меньше: ${f.label}`} onStep={() => change(f, -1)}>
+            <span className="flabel">{t.fields[f.k]}</span>
+            <StepButton label={t.less(t.fields[f.k])} onStep={() => change(f, -1)}>
               −
             </StepButton>
             <output aria-live="polite">{f.type === 'time' ? fmt(settings[f.k]) : settings[f.k]}</output>
-            <StepButton label={`Больше: ${f.label}`} onStep={() => change(f, 1)}>
+            <StepButton label={t.more(t.fields[f.k])} onStep={() => change(f, 1)}>
               +
             </StepButton>
           </div>
@@ -80,32 +80,32 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
       </div>
 
       <div className="summary">
-        <span>Всего блоков: {blocks.length}</span>
+        <span>{t.blocksTotal(blocks.length)}</span>
         <strong>{fmt(totalSeconds(blocks))}</strong>
       </div>
       <div className="sound">
         <span className="flabel" id="sound-label">
-          Звук
+          {t.sound}
         </span>
         <div className="sound-modes" role="radiogroup" aria-labelledby="sound-label">
           {SOUND_MODES.map(m => (
             <button
-              key={m.k}
+              key={m}
               role="radio"
-              aria-checked={sound === m.k}
-              className={'chip' + (sound === m.k ? ' on' : '')}
-              onClick={() => onSound(m.k)}
+              aria-checked={sound === m}
+              className={'chip' + (sound === m ? ' on' : '')}
+              onClick={() => onSound(m)}
             >
-              {m.label}
+              {t.soundModes[m].label}
             </button>
           ))}
         </div>
       </div>
-      <p className="sound-note">{SOUND_MODES.find(m => m.k === sound)!.note}</p>
+      <p className="sound-note">{t.soundModes[sound].note}</p>
 
       <div className="startbar">
         <button className="start" onClick={onStart}>
-          Начать
+          {t.start}
         </button>
       </div>
     </section>

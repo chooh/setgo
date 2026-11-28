@@ -129,7 +129,7 @@ button:focus-visible {
   border-bottom: 10px solid transparent;
   margin-left: 2px;
 }
-.update {
+.banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -161,6 +161,80 @@ button:focus-visible {
 .install svg {
   width: 18px;
   height: 18px;
+}
+.lang {
+  position: relative;
+  flex: none;
+}
+.langbtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 800;
+  font-size: 14px;
+}
+.langbtn svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s;
+}
+.langbtn svg:first-child {
+  width: 20px;
+  height: 20px;
+}
+.langbtn[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.langlist {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  min-width: 220px;
+  max-height: min(60vh, 360px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+.langlist:focus {
+  outline: none;
+}
+.langlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+}
+.langlist .lcode {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.langlist li:hover,
+.langlist li.focus {
+  background: var(--surface-2);
+}
+.langlist li[aria-selected='true'] {
+  background: var(--work);
+  color: #000;
+}
+.langlist li[aria-selected='true'] .lcode {
+  color: #000;
+  opacity: 0.6;
 }
 .sheet-backdrop {
   position: fixed;
