@@ -130,6 +130,67 @@ button:focus-visible {
   border-bottom: 10px solid transparent;
   margin-left: 2px;
 }
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.install {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 8px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 14px;
+}
+.install svg {
+  width: 18px;
+  height: 18px;
+}
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.sheet {
+  width: 100%;
+  max-width: 520px;
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--text);
+}
+.sheet h3 {
+  margin: 0 0 12px;
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 600;
+}
+.sheet ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  font-weight: 700;
+  line-height: 1.9;
+}
+.sheet ol svg {
+  width: 20px;
+  height: 20px;
+  vertical-align: -4px;
+  color: var(--stat-1);
+}
+.sheet p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
 .tagline {
   color: var(--muted);
   margin: 0 0 18px;

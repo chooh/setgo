@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { InstallButton } from '../InstallButton'
 import { COLORS, FIELDS, PRESETS, build, fmt, matchesPreset, stepped, totalSeconds, type Field, type Settings } from '../workout'
 
 type Props = {
@@ -13,9 +14,12 @@ export function Setup({ settings, onChange, onStart }: Props) {
 
   return (
     <section className="screen" id="setup" aria-label="Настройка тренировки">
-      <div className="logo">
-        Set<b>Go</b>
-        <i className="tri" aria-hidden="true" />
+      <div className="top">
+        <div className="logo">
+          Set<b>Go</b>
+          <i className="tri" aria-hidden="true" />
+        </div>
+        <InstallButton />
       </div>
       <p className="tagline">Ready. SetGo.</p>
 

@@ -37,3 +37,16 @@ export const PauseIcon = () => (
     <rect x="14" y="4" width="4.5" height="16" rx="1" />
   </svg>
 )
+
+export const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" {...stroke} strokeWidth={2.4} aria-hidden="true">
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+)
+
+/** Значок «Поделиться» из Safari. */
+export const ShareIcon = () => (
+  <svg viewBox="0 0 24 24" {...stroke} strokeWidth={2} aria-label="Поделиться" role="img">
+    <path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2" />
+  </svg>
+)
