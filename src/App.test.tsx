@@ -72,3 +72,22 @@ it('после перезапуска приложения тренировка 
   expect(current()).toContain('Раунд 1 из 8') // 5 + 20 = 25 с: подготовка (10) позади, работа идёт 15-ю секунду
   expect(current()).toContain('00:05')
 })
+
+it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {
+  render(<App />)
+  expect(screen.getByRole('radio', { name: 'Фоновые' }).getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(screen.getByRole('radio', { name: 'Всегда' }))
+  expect(screen.getByRole('radio', { name: 'Всегда' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByText(/музыка из других приложений остановится/)).toBeTruthy()
+  expect(localStorage.getItem('setgo-sound')).toBe('playback')
+})
+
+it('кнопка звука на тренировке возвращает последний режим со звуком', () => {
+  localStorage.setItem('setgo-sound', 'playback')
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }))
+  expect(localStorage.getItem('setgo-sound')).toBe('off')
+  fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }))
+  expect(localStorage.getItem('setgo-sound')).toBe('playback')
+})

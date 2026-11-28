@@ -1,14 +1,23 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { InstallButton } from '../InstallButton'
+import type { SoundMode } from '../sound'
 import { COLORS, FIELDS, PRESETS, build, fmt, matchesPreset, stepped, totalSeconds, type Field, type Settings } from '../workout'
 
 type Props = {
   settings: Settings
   onChange: Dispatch<SetStateAction<Settings>>
   onStart: () => void
+  sound: SoundMode
+  onSound: (m: SoundMode) => void
 }
 
-export function Setup({ settings, onChange, onStart }: Props) {
+const SOUND_MODES: { k: SoundMode; label: string; note: string }[] = [
+  { k: 'off', label: 'Без звука', note: 'Сигналов не будет.' },
+  { k: 'ambient', label: 'Фоновые', note: 'Смешиваются с музыкой из других приложений. В беззвучном режиме не слышно.' },
+  { k: 'playback', label: 'Всегда', note: 'Слышно и в беззвучном режиме, но музыка из других приложений остановится.' },
+]
+
+export function Setup({ settings, onChange, onStart, sound, onSound }: Props) {
   const blocks = build(settings)
   const change = (f: Field, dir: 1 | -1) => onChange(s => ({ ...s, [f.k]: stepped(f, s[f.k], dir) }))
 
@@ -64,6 +73,26 @@ export function Setup({ settings, onChange, onStart }: Props) {
         <span>Всего блоков: {blocks.length}</span>
         <strong>{fmt(totalSeconds(blocks))}</strong>
       </div>
+      <div className="sound">
+        <span className="flabel" id="sound-label">
+          Звук
+        </span>
+        <div className="sound-modes" role="radiogroup" aria-labelledby="sound-label">
+          {SOUND_MODES.map(m => (
+            <button
+              key={m.k}
+              role="radio"
+              aria-checked={sound === m.k}
+              className={'chip' + (sound === m.k ? ' on' : '')}
+              onClick={() => onSound(m.k)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="sound-note">{SOUND_MODES.find(m => m.k === sound)!.note}</p>
+
       <div className="startbar">
         <button className="start" onClick={onStart}>
           Начать

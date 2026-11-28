@@ -273,6 +273,28 @@ button:focus-visible {
 .step:active {
   transform: scale(0.94);
 }
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 0 4px;
+}
+.sound .flabel {
+  flex: none;
+}
+.sound-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sound-note {
+  margin: 8px 4px 0;
+  min-height: 2.8em;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
 .summary {
   display: flex;
   justify-content: space-between;

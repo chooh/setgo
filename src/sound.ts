@@ -8,9 +8,17 @@ import { useSyncExternalStore } from 'react'
  * звонок. Safari тогда переводит его в нестандартное состояние 'interrupted'
  * (не 'suspended'), и без явного resume() звук не возвращается до перезапуска.
  * Поэтому будим его при каждом касании и при возврате в приложение.
+ *
+ * Режим звука выбирает аудиосессию iOS (navigator.audioSession, iOS 17+):
+ * - ambient — сигналы смешиваются с музыкой других приложений (Spotify и т. п.),
+ *   но в беззвучном режиме их не слышно;
+ * - playback — слышно и в беззвучном режиме, но музыка других приложений останавливается.
+ * Совместить «слышно в беззвучном» и «не прерывать музыку» веб-приложению на iOS нельзя.
  */
+export type SoundMode = 'off' | 'ambient' | 'playback'
+
 let ac: AudioContext | null = null
-let enabled = true
+let mode: SoundMode = 'ambient'
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(l => l())
 
@@ -20,8 +28,15 @@ function audioCtor(): typeof AudioContext | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
 }
 
-export function setSoundEnabled(on: boolean) {
-  enabled = on
+export function setSoundMode(m: SoundMode) {
+  mode = m
+  // «Без звука» — тоже ambient: не держать сессию, которая прерывает чужую музыку.
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  try {
+    if (session) session.type = m === 'playback' ? 'playback' : 'ambient'
+  } catch {
+    /* не поддерживается */
+  }
 }
 
 /** Создать/разбудить AudioContext. Надёжно работает только внутри обработчика жеста. */
@@ -80,7 +95,7 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {
-  if (!enabled || !ac) return
+  if (mode === 'off' || !ac) return
   const t = ac.currentTime + delay
   const o = ac.createOscillator()
   const g = ac.createGain()

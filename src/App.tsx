@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Done } from './screens/Done'
 import { Run } from './screens/Run'
 import { Setup } from './screens/Setup'
 import { clearRun, loadRun, saveRun } from './savedRun'
-import { ensureAudio, finishBeep, setSoundEnabled, testBeep } from './sound'
+import { ensureAudio, finishBeep, setSoundMode, testBeep, type SoundMode } from './sound'
 import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
 import { keepScreenOn } from './wakeLock'
@@ -16,18 +16,29 @@ type Screen =
   | { name: 'done'; settings: Settings; total: number }
 
 const parseSettings = (raw: string): Settings => ({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) })
+const parseSoundMode = (raw: string): SoundMode => (raw === 'off' || raw === 'playback' ? raw : 'ambient')
 
 export function App() {
   const [settings, setSettings] = usePersistent<Settings>('setgo-settings', DEFAULTS, parseSettings)
-  const [sound, setSound] = usePersistent<'1' | '0'>('setgo-sound', '1', raw => (raw === '0' ? '0' : '1'))
+  const [sound, setSound] = usePersistent<SoundMode>('setgo-sound', 'ambient', parseSoundMode)
+  // Кнопка звука на экране тренировки возвращает последний режим со звуком.
+  const lastAudible = useRef<SoundMode>(sound === 'off' ? 'ambient' : sound)
   // Приложение могло быть перезапущено посреди тренировки — продолжаем её.
   const [screen, setScreen] = useState<Screen>(() => {
     const restored = loadRun(Date.now())
     return restored?.name === 'run' ? { ...restored, id: Date.now() } : (restored ?? { name: 'setup' })
   })
-  const soundOn = sound === '1'
+  useEffect(() => setSoundMode(sound), [sound])
 
-  useEffect(() => setSoundEnabled(soundOn), [soundOn])
+  const changeSound = (m: SoundMode) => {
+    setSound(m)
+    // Сразу, а не в эффекте: проверочный сигнал должен прозвучать в этом же жесте.
+    setSoundMode(m)
+    if (m !== 'off') {
+      lastAudible.current = m
+      testBeep()
+    }
+  }
 
   const start = () => {
     // AudioContext можно запустить только из обработчика жеста.
@@ -44,20 +55,22 @@ export function App() {
 
   return (
     <div id="app">
-      {screen.name === 'setup' && <Setup settings={settings} onChange={setSettings} onStart={start} />}
+      {screen.name === 'setup' && (
+        <Setup
+          settings={settings}
+          onChange={setSettings}
+          onStart={start}
+          sound={sound}
+          onSound={changeSound}
+        />
+      )}
       {screen.name === 'run' && (
         <Run
           key={screen.id}
           settings={screen.settings}
           timer={screen.timer}
-          soundOn={soundOn}
-          onToggleSound={() => {
-            setSound(soundOn ? '0' : '1')
-            if (!soundOn) {
-              setSoundEnabled(true)
-              testBeep()
-            }
-          }}
+          soundOn={sound !== 'off'}
+          onToggleSound={() => changeSound(sound === 'off' ? lastAudible.current : 'off')}
           onChange={() => saveRun(screen.settings, screen.timer)}
           onFinish={total => {
             clearRun()

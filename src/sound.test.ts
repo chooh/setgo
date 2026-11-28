@@ -54,3 +54,15 @@ it('закрытый контекст пересоздаётся', async () => {
   ensureAudio()
   expect(FakeContext.instances).toHaveLength(2)
 })
+
+it('режим звука выбирает аудиосессию iOS', async () => {
+  const session = { type: 'auto' }
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { audioSession: session }))
+  const { setSoundMode } = await import('./sound')
+  setSoundMode('playback')
+  expect(session.type).toBe('playback')
+  setSoundMode('ambient')
+  expect(session.type).toBe('ambient')
+  setSoundMode('off')
+  expect(session.type).toBe('ambient')
+})
