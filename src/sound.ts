@@ -1,22 +1,83 @@
+import { useSyncExternalStore } from 'react'
+
+/**
+ * Сигналы через Web Audio.
+ *
+ * На iOS AudioContext можно запустить только из жеста пользователя, а система
+ * может в любой момент его остановить: приложение ушло в фон, заблокирован экран,
+ * звонок. Safari тогда переводит его в нестандартное состояние 'interrupted'
+ * (не 'suspended'), и без явного resume() звук не возвращается до перезапуска.
+ * Поэтому будим его при каждом касании и при возврате в приложение.
+ */
 let ac: AudioContext | null = null
 let enabled = true
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach(l => l())
+
+export type AudioStatus = 'running' | 'locked' | 'unsupported'
+
+function audioCtor(): typeof AudioContext | undefined {
+  return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+}
 
 export function setSoundEnabled(on: boolean) {
   enabled = on
 }
 
-/** Создать/разбудить AudioContext — только внутри обработчика жеста пользователя. */
+/** Создать/разбудить AudioContext. Надёжно работает только внутри обработчика жеста. */
 export function ensureAudio() {
-  if (!ac) {
+  const Ctx = audioCtor()
+  if (!Ctx) return
+  if (!ac || ac.state === 'closed') {
     try {
-      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
       ac = new Ctx()
     } catch {
       return
     }
+    ac.onstatechange = notify
+    notify()
   }
-  if (ac.state === 'suspended') void ac.resume()
+  if (ac.state === 'running') return
+  const ctx = ac
+  ctx.resume().catch(() => {
+    // Не просыпается — в следующий раз создадим новый.
+    if (ac === ctx) {
+      ac = null
+      void ctx.close().catch(() => {})
+      notify()
+    }
+  })
+  // Старый приём для iOS: проиграть пустой буфер прямо в жесте — это «отпирает» вывод звука.
+  try {
+    const src = ctx.createBufferSource()
+    src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    src.connect(ctx.destination)
+    src.start(0)
+  } catch {
+    /* не критично */
+  }
 }
+
+function audioStatus(): AudioStatus {
+  if (!audioCtor()) return 'unsupported'
+  return ac?.state === 'running' ? 'running' : 'locked'
+}
+
+export function useAudioStatus(): AudioStatus {
+  return useSyncExternalStore(l => {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  }, audioStatus)
+}
+
+// Любое касание — шанс разбудить звук; touchend и click iOS считает жестом.
+for (const type of ['touchend', 'click'] as const) {
+  document.addEventListener(type, ensureAudio, { capture: true, passive: true })
+}
+// После возврата в приложение Safari иногда разрешает resume() и без жеста — пробуем.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ac && ac.state !== 'running') void ac.resume().catch(() => {})
+})
 
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {
   if (!enabled || !ac) return
@@ -40,6 +101,11 @@ function vibrate(pattern: number | number[]) {
   } catch {
     /* не поддерживается */
   }
+}
+
+/** Короткий сигнал при включении звука — сразу слышно, работает ли он. */
+export function testBeep() {
+  tone(1320, 0.12, 0, 0.35)
 }
 
 export function countBeep() {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { CloseIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
-import { changeBeep, countBeep, ensureAudio } from '../sound'
+import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import { NAMES, blockMeta, fmt, type Block, type Settings } from '../workout'
@@ -37,6 +37,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   })
 
   const wake = useWakeLock()
+  const audio = useAudioStatus()
 
   // Высота ленты задаёт высоту текущего блока.
   useLayoutEffect(() => {
@@ -178,11 +179,14 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
 
       <div id="ribbon" ref={ribbonRef} className={timer.paused ? 'paused' : undefined}>
         <div className="pausebadge">Пауза</div>
-        {(wake === 'failed' || wake === 'unsupported') && (
-          <div className="wakehint" role="status">
-            {wake === 'failed' ? 'Экран может погаснуть — коснитесь экрана' : 'Экран может погаснуть'}
-          </div>
-        )}
+        <div className="hints" role="status">
+          {soundOn && audio === 'locked' && <div className="hint">Звук выключен системой — коснитесь экрана</div>}
+          {(wake === 'failed' || wake === 'unsupported') && (
+            <div className="hint">
+              {wake === 'failed' ? 'Экран может погаснуть — коснитесь экрана' : 'Экран может погаснуть'}
+            </div>
+          )}
+        </div>
         {visible.map(({ b, i, slot, h }) => {
           const isCur = slot === 'cur'
           const beat = isCur && !timer.paused && sec >= 1 && sec <= 3

@@ -545,13 +545,20 @@ button:focus-visible {
   font-size: 13px;
   z-index: 2;
 }
-.wakehint {
+.hints {
   position: absolute;
   bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 24px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+.hint {
+  max-width: 100%;
   background: rgba(0, 0, 0, 0.8);
   color: #fff;
   padding: 6px 14px;
@@ -559,8 +566,6 @@ button:focus-visible {
   font-weight: 700;
   font-size: 13px;
   text-align: center;
-  z-index: 2;
-  pointer-events: none;
 }
 #ribbon.paused .pausebadge {
   display: block;

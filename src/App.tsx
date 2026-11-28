@@ -3,7 +3,7 @@ import { Done } from './screens/Done'
 import { Run } from './screens/Run'
 import { Setup } from './screens/Setup'
 import { clearRun, loadRun, saveRun } from './savedRun'
-import { ensureAudio, finishBeep, setSoundEnabled } from './sound'
+import { ensureAudio, finishBeep, setSoundEnabled, testBeep } from './sound'
 import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
 import { keepScreenOn } from './wakeLock'
@@ -51,7 +51,13 @@ export function App() {
           settings={screen.settings}
           timer={screen.timer}
           soundOn={soundOn}
-          onToggleSound={() => setSound(soundOn ? '0' : '1')}
+          onToggleSound={() => {
+            setSound(soundOn ? '0' : '1')
+            if (!soundOn) {
+              setSoundEnabled(true)
+              testBeep()
+            }
+          }}
           onChange={() => saveRun(screen.settings, screen.timer)}
           onFinish={total => {
             clearRun()
