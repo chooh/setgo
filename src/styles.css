@@ -103,6 +103,11 @@ button:focus-visible {
 #setup {
   overflow-y: auto;
 }
+/* Когда настройки выше экрана, flex сжал бы блоки вместо прокрутки —
+   и в первую очередь полосу-превью: у неё нет текста, её минимум 0. */
+#setup > * {
+  flex-shrink: 0;
+}
 .logo {
   font-family: var(--display);
   font-weight: 700;
