@@ -45,8 +45,10 @@ export default defineConfig(({ mode }) => {
       react(),
       contentSecurityPolicy(),
       VitePWA({
-        registerType: 'autoUpdate',
-        injectRegister: 'script',
+        // Новая версия скачивается в фоне и ждёт: приложение предлагает обновиться
+        // (src/update.ts), а не перезагружается само — это могло случиться посреди тренировки.
+        registerType: 'prompt',
+        injectRegister: false,
         pwaAssets: { config: true, overrideManifestIcons: true, injectThemeColor: false },
         manifest: {
           id: './',

@@ -6,6 +6,7 @@ import { clearRun, loadRun, saveRun } from './savedRun'
 import { ensureAudio, finishBeep, setSoundMode, testBeep, type SoundMode } from './sound'
 import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
+import { useAppUpdate } from './update'
 import { keepScreenOn } from './wakeLock'
 import { DEFAULTS, build, type Settings } from './workout'
 
@@ -28,6 +29,7 @@ export function App() {
     const restored = loadRun(Date.now())
     return restored?.name === 'run' ? { ...restored, id: Date.now() } : (restored ?? { name: 'setup' })
   })
+  const update = useAppUpdate()
   useEffect(() => setSoundMode(sound), [sound])
 
   const changeSound = (m: SoundMode) => {
@@ -62,6 +64,7 @@ export function App() {
           onStart={start}
           sound={sound}
           onSound={changeSound}
+          onUpdate={update.ready ? update.apply : undefined}
         />
       )}
       {screen.name === 'run' && (

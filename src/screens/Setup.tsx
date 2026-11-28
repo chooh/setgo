@@ -9,6 +9,8 @@ type Props = {
   onStart: () => void
   sound: SoundMode
   onSound: (m: SoundMode) => void
+  /** Есть скачанная новая версия — показать «Обновить». */
+  onUpdate?: () => void
 }
 
 const SOUND_MODES: { k: SoundMode; label: string; note: string }[] = [
@@ -17,12 +19,20 @@ const SOUND_MODES: { k: SoundMode; label: string; note: string }[] = [
   { k: 'playback', label: 'Всегда', note: 'Слышно и в беззвучном режиме, но музыка из других приложений остановится.' },
 ]
 
-export function Setup({ settings, onChange, onStart, sound, onSound }: Props) {
+export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }: Props) {
   const blocks = build(settings)
   const change = (f: Field, dir: 1 | -1) => onChange(s => ({ ...s, [f.k]: stepped(f, s[f.k], dir) }))
 
   return (
     <section className="screen" id="setup" aria-label="Настройка тренировки">
+      {onUpdate && (
+        <div className="update" role="status">
+          <span>Доступна новая версия</span>
+          <button className="chip on" onClick={onUpdate}>
+            Обновить
+          </button>
+        </div>
+      )}
       <div className="top">
         <div className="logo">
           Set<b>Go</b>
