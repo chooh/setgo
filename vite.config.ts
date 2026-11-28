@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -28,39 +28,52 @@ function contentSecurityPolicy(): Plugin {
   }
 }
 
-export default defineConfig({
-  // Относительный base — сборка работает на любом хостинге и в подкаталоге.
-  base: './',
-  plugins: [
-    react(),
-    contentSecurityPolicy(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'script',
-      pwaAssets: { config: true, overrideManifestIcons: true, injectThemeColor: false },
-      manifest: {
-        id: './',
-        name: 'SetGo — интервальный таймер',
-        short_name: 'SetGo',
-        description: 'Интервальный таймер для табаты, HIIT, бокса и EMOM',
-        lang: 'ru',
-        start_url: './',
-        scope: './',
-        display: 'standalone',
-        orientation: 'portrait',
-        background_color: '#000000',
-        theme_color: '#000000',
-        categories: ['health', 'fitness', 'sports'],
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-      },
-      devOptions: { enabled: false },
-    }),
-  ],
-  test: {
-    environment: 'node',
-    // Не заходить в .direnv: там копии исходников flake-входов, включая nixpkgs.
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+export default defineConfig(({ mode }) => {
+  // Локальные настройки машины — в .env.local (не в git), например:
+  //   ALLOWED_HOSTS=setgo.example.com
+  // Список через запятую: хосты, с которых dev- и preview-сервер принимают запросы (тоннели).
+  const env = loadEnv(mode, process.cwd(), '')
+  const allowedHosts = (env.ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map(h => h.trim())
+    .filter(Boolean)
+
+  return {
+    // Относительный base — сборка работает на любом хостинге и в подкаталоге.
+    base: './',
+    plugins: [
+      react(),
+      contentSecurityPolicy(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: 'script',
+        pwaAssets: { config: true, overrideManifestIcons: true, injectThemeColor: false },
+        manifest: {
+          id: './',
+          name: 'SetGo — интервальный таймер',
+          short_name: 'SetGo',
+          description: 'Интервальный таймер для табаты, HIIT, бокса и EMOM',
+          lang: 'ru',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#000000',
+          theme_color: '#000000',
+          categories: ['health', 'fitness', 'sports'],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        },
+        devOptions: { enabled: false },
+      }),
+    ],
+    test: {
+      environment: 'node',
+      // Не заходить в .direnv: там копии исходников flake-входов, включая nixpkgs.
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+    server: { allowedHosts },
+    preview: { allowedHosts },
+  }
 })
