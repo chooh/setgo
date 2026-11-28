@@ -1,0 +1,97 @@
+import type { Block } from './workout'
+
+export type TickResult = { finished: boolean; changed: boolean }
+
+/**
+ * Часы тренировки без привязки к UI: время задаётся снаружи (performance.now()),
+ * поэтому логику можно проверить в тестах. Если вкладка спала дольше одного блока,
+ * advance() перескакивает сразу на актуальный.
+ */
+export class WorkoutTimer {
+  readonly blocks: Block[]
+  /** suffix[i] — суммарная длительность блоков начиная с i, в секундах. */
+  readonly suffix: number[]
+  idx = 0
+  paused = false
+  private endAt = 0
+  private pausedRem = 0
+
+  constructor(blocks: Block[]) {
+    this.blocks = blocks
+    this.suffix = new Array<number>(blocks.length + 1).fill(0)
+    for (let i = blocks.length - 1; i >= 0; i--) this.suffix[i] = this.suffix[i + 1]! + blocks[i]!.d
+  }
+
+  get current(): Block {
+    return this.blocks[this.idx]!
+  }
+
+  get duration(): number {
+    return this.current.d * 1000
+  }
+
+  get total(): number {
+    return this.suffix[0]!
+  }
+
+  /** Остаток текущего блока, мс. */
+  remaining(now: number): number {
+    return this.paused ? this.pausedRem : this.endAt - now
+  }
+
+  /** Остаток всей тренировки, с (округлён вверх по текущему блоку). */
+  totalRemaining(now: number): number {
+    return Math.ceil(this.remaining(now) / 1000) + this.suffix[this.idx + 1]!
+  }
+
+  progress(now: number): number {
+    return Math.min(1, Math.max(0, 1 - this.remaining(now) / this.duration))
+  }
+
+  start(now: number) {
+    this.paused = false
+    this.enter(0, now)
+  }
+
+  private enter(i: number, t0: number) {
+    this.idx = i
+    this.endAt = t0 + this.duration
+  }
+
+  advance(now: number): TickResult {
+    if (this.paused || this.endAt > now) return { finished: false, changed: false }
+    let t = this.endAt
+    let i = this.idx + 1
+    while (i < this.blocks.length && t + this.blocks[i]!.d * 1000 <= now) {
+      t += this.blocks[i]!.d * 1000
+      i++
+    }
+    if (i >= this.blocks.length) return { finished: true, changed: false }
+    this.enter(i, t)
+    return { finished: false, changed: true }
+  }
+
+  togglePause(now: number) {
+    if (this.paused) {
+      this.endAt = now + this.pausedRem
+      this.paused = false
+    } else {
+      this.pausedRem = this.endAt - now
+      this.paused = true
+    }
+  }
+
+  /** Переход на блок i; возвращает false, если блоков больше нет. */
+  jump(i: number, now: number): boolean {
+    if (i >= this.blocks.length) return false
+    this.enter(Math.max(0, i), now)
+    if (this.paused) this.pausedRem = this.duration
+    return true
+  }
+
+  /** «Назад»: первые 2 секунды блока — на предыдущий, дальше — к началу текущего. */
+  back(now: number) {
+    const elapsed = this.duration - this.remaining(now)
+    this.jump(elapsed > 2000 || this.idx === 0 ? this.idx : this.idx - 1, now)
+  }
+}
