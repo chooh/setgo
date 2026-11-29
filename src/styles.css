@@ -793,11 +793,15 @@ button:focus-visible {
 }
 .lbtn {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--btn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Ширина — по содержимому: 0,27 + 0,46 (иконка) + 0,27 = ровно --btn. Так «Завершить?»
+     раскрывается из круга в пилюлю плавно, без скачка ширины. */
+  min-width: var(--btn);
   height: var(--btn);
-  border-radius: 50%;
+  padding: 0 calc(var(--btn) * 0.27);
+  border-radius: calc(var(--btn) / 2);
   background: #1d1d1d;
   color: var(--lc);
 }
@@ -807,16 +811,37 @@ button:focus-visible {
   color: #000;
 }
 .lbtn svg {
-  width: 46%;
-  height: 46%;
+  flex: none;
+  width: calc(var(--btn) * 0.46);
+  height: calc(var(--btn) * 0.46);
 }
-.lbtn.confirm {
-  width: auto;
-  padding: 0 2.6cqh;
-  border-radius: 6cqh;
-  color: #fff;
+/* Пауза ⇄ пуск: новая иконка вкручивается. */
+.lbtn.pp svg {
+  animation: morph 0.45s var(--spring);
+}
+@keyframes morph {
+  from {
+    transform: rotate(-90deg) scale(0.3);
+    opacity: 0;
+  }
+}
+.lbtn .cf {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   font-weight: 800;
   font-size: 14px;
+  transition:
+    max-width 0.45s var(--spring),
+    padding 0.45s var(--spring);
+}
+.lbtn.confirm {
+  background: #000;
+  color: #fff;
+}
+.lbtn.confirm .cf {
+  max-width: 10em;
+  padding-left: 0.5em;
 }
 .linfo {
   min-width: 0;
@@ -846,6 +871,14 @@ button:focus-visible {
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
+  animation: swap 0.55s var(--spring);
+}
+/* Новое название блока въезжает со скосом. */
+@keyframes swap {
+  from {
+    transform: translateX(-18%) skewX(-14deg);
+    opacity: 0;
+  }
 }
 
 .ltime {
@@ -864,15 +897,31 @@ button:focus-visible {
 /* У Oswald асцендер 1,193em, десцендер 0,289em: строка центрируется по середине
    между ними (0,452em над базовой линией), а середина цифр — 0,404em. Без сдвига
    цифры сидят на 0,05em ниже центра — при таком кегле это ~20px. top, а не
-   transform: transform занят анимацией beat. */
-.ltime > span {
+   transform: transform занят анимациями slam и beat. */
+.lclock {
+  /* flex: внутренний span — блок (transform для beat работает), без лишней строки. */
+  display: flex;
   position: relative;
   top: -0.05em;
+  /* При старте цифры влетают. */
+  animation: slam 0.7s 0.1s var(--spring) both;
+  transition: font-size 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.ltime > span.beat {
+/* Последняя минута — две цифры вместо пяти символов: крупнее, на всю ширину.
+   В альбомной упор в высоту (60cqh, как у «ММ:СС»), выигрыш — в портретной. */
+.lclock.short {
+  font-size: min(80cqw, 60cqh);
+}
+@keyframes slam {
+  from {
+    transform: scale(1.8) skewX(-10deg);
+    opacity: 0;
+  }
+}
+.lclock > span.beat {
   animation: beat 0.5s ease-out;
 }
-.land.paused .ltime > span {
+.land.paused .lclock > span {
   animation: blink 1.2s steps(2, start) infinite;
 }
 .lfill {
@@ -982,6 +1031,9 @@ button:focus-visible {
   .ltime {
     font-size: min(37cqw, 34cqh);
   }
+  .lclock.short {
+    font-size: min(78cqw, 50cqh);
+  }
   .lfill {
     transform-origin: top;
     transform: scaleY(0);
@@ -1040,11 +1092,16 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .land,
   .lup,
-  .lnext {
+  .lnext,
+  .lclock,
+  .lbtn .cf {
     transition: none;
   }
-  .ltime > span.beat,
-  .land.paused .ltime > span {
+  .llabel,
+  .lclock,
+  .lbtn.pp svg,
+  .lclock > span.beat,
+  .land.paused .lclock > span {
     animation: none;
   }
 }

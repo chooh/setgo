@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useT } from '../i18n'
 import { CloseIcon } from '../icons'
 
-/** Выход в два нажатия: первое взводит кнопку на 2,5 секунды. */
+/** Выход в два нажатия: первое взводит кнопку на 2,5 секунды — она раскрывается в «Завершить?». */
 export function CloseButton({ onConfirm }: { onConfirm: () => void }) {
   const t = useT()
   const [armed, setArmed] = useState(false)
@@ -18,7 +18,11 @@ export function CloseButton({ onConfirm }: { onConfirm: () => void }) {
       aria-label={t.exit}
       onClick={() => (armed ? onConfirm() : setArmed(true))}
     >
-      {armed ? t.exitConfirm : <CloseIcon />}
+      <CloseIcon />
+      {/* Текст всегда в разметке: кнопка плавно раскрывается в пилюлю и сворачивается обратно. */}
+      <span className="cf" aria-hidden={!armed}>
+        {t.exitConfirm}
+      </span>
     </button>
   )
 }

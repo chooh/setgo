@@ -5,7 +5,7 @@ import { App } from './App'
 
 /** Название текущего блока и отсчёт на табло. */
 const block = () => document.querySelector('.llabel')!.textContent
-const clock = () => document.querySelector('.ltime > span')!.textContent
+const clock = () => document.querySelector('.ltime .clock')!.textContent
 
 beforeEach(() => {
   localStorage.clear()
@@ -42,7 +42,7 @@ it('настройка → тренировка → завершение', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Пауза' }))
   act(() => vi.advanceTimersByTime(60_000))
   expect(document.querySelector('.land.paused')).toBeTruthy()
-  expect(clock()).toBe('00:20')
+  expect(clock()).toBe('20') // блок до минуты — только секунды
   expect(block()).toBe('Работа')
   fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }))
 
@@ -57,9 +57,10 @@ it('выход из тренировки требует подтверждени
   fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
   const close = screen.getByRole('button', { name: 'Завершить тренировку' })
   fireEvent.click(close)
+  expect(close.classList.contains('confirm')).toBe(true)
   expect(screen.getByText('Завершить?')).toBeTruthy()
   act(() => vi.advanceTimersByTime(3_000))
-  expect(screen.queryByText('Завершить?')).toBeNull()
+  expect(close.classList.contains('confirm')).toBe(false)
   fireEvent.click(close)
   fireEvent.click(close)
   expect(screen.getByRole('button', { name: 'Начать' })).toBeTruthy()
@@ -75,14 +76,34 @@ it('после перезапуска приложения тренировка 
   vi.setSystemTime(Date.now() + 20_000) // экран был заблокирован 20 секунд
   render(<App />)
   expect(block()).toBe('Работа') // 5 + 20 = 25 с: подготовка (10) позади, работа идёт 15-ю секунду
-  expect(clock()).toBe('00:05')
+  expect(clock()).toBe('05')
 })
 
 it('тикающее время разложено по ячейкам фиксированной ширины', () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
-  const cells = [...document.querySelectorAll('.ltime .clock > span')].map(c => `${c.className}:${c.textContent}`)
-  expect(cells).toEqual(['dig:0', 'dig:0', 'sep::', 'dig:1', 'dig:0'])
+  const cells = () => [...document.querySelectorAll('.ltime .clock > span')].map(c => `${c.className}:${c.textContent}`)
+  expect(cells()).toEqual(['dig:1', 'dig:0']) // подготовка 10 с — только секунды
+  act(() => vi.advanceTimersByTime(10_000))
+  expect(cells()).toEqual(['dig:4', 'dig:0']) // работа 40 с
+})
+
+it('отсчёт: минуты, пока блок длиннее минуты, последнюю минуту — только секунды', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ prep: 0, work: 90, rest: 0, rounds: 1, cycles: 1, cycleRest: 0 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  expect(clock()).toBe('01:30')
+  act(() => vi.advanceTimersByTime(30_000))
+  expect(clock()).toBe('01:00')
+  act(() => vi.advanceTimersByTime(1_000))
+  expect(clock()).toBe('59')
+})
+
+it('блок ровно в минуту — сразу только секунды: «60»', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ prep: 0, work: 60, rest: 0, rounds: 1, cycles: 1, cycleRest: 0 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  expect(clock()).toBe('60')
 })
 
 it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {
@@ -119,9 +140,9 @@ it('табло: назад, пауза, вперёд и звук', () => {
 
   // «Назад» позже 2 секунд — к началу текущего блока, сразу после — на предыдущий.
   act(() => vi.advanceTimersByTime(5_000))
-  expect(document.querySelector('.ltime > span')!.textContent).toBe('00:15')
+  expect(clock()).toBe('15')
   fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
-  expect(document.querySelector('.ltime > span')!.textContent).toBe('00:20')
+  expect(clock()).toBe('20')
   fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
   expect(screen.getByRole('heading', { name: 'Подготовка' })).toBeTruthy()
 

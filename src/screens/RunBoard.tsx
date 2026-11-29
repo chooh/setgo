@@ -12,6 +12,9 @@ import { isBeat, type RunView } from './runView'
  * В центре огромный отсчёт с полосой прогресса, внизу раунд, следующий блок и цикл.
  * Разметка одна для обеих ориентаций, различаются только стили: в портретной название
  * блока строкой ниже кнопок, а «Осталось» переезжает из шапки вниз, между раундом и циклом.
+ *
+ * Последнюю минуту блока отсчёт — только секунды, крупно на всю ширину. В блоках до минуты
+ * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
  */
 export function RunBoard(v: RunView) {
   const t = useT()
@@ -19,6 +22,7 @@ export function RunBoard(v: RunView) {
   const cur = v.blocks[v.idx]!
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
+  const short = v.sec < 60 || cur.d <= 60
 
   return (
     <div className={'land' + (v.paused ? ' paused' : '')} data-t={cur.t}>
@@ -34,14 +38,14 @@ export function RunBoard(v: RunView) {
             <Clock seconds={v.remaining} />
           </div>
         </div>
-        <h1 className="llabel" style={{ '--chars': t.blocks[cur.t].length } as CSSProperties}>
+        <h1 className="llabel" key={v.idx} style={{ '--chars': t.blocks[cur.t].length } as CSSProperties}>
           {t.blocks[cur.t]}
         </h1>
         <div className="lright">
           <button className="lbtn" aria-label={t.prev} onClick={v.onPrev}>
             <PrevIcon />
           </button>
-          <button className="lbtn" aria-label={v.paused ? t.resume : t.pause} onClick={v.onPause}>
+          <button className="lbtn pp" aria-label={v.paused ? t.resume : t.pause} onClick={v.onPause}>
             {v.paused ? <PlayIcon /> : <PauseIcon />}
           </button>
           <button className="lbtn" aria-label={t.next} onClick={v.onNext}>
@@ -52,8 +56,11 @@ export function RunBoard(v: RunView) {
 
       <div className="ltime">
         <div className="lfill" ref={v.fillRef} />
-        <span className={beat ? 'beat' : undefined} key={sec}>
-          <Clock seconds={sec} />
+        {/* Обёртка — для влёта цифр при старте, внутренний span пересоздаётся каждую секунду ради пульсации. */}
+        <span className={'lclock' + (short ? ' short' : '')}>
+          <span className={beat ? 'beat' : undefined} key={sec}>
+            <Clock seconds={sec} short={short} />
+          </span>
         </span>
         {v.hints}
       </div>
