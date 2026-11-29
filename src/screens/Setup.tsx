@@ -107,7 +107,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
 /**
  * Полоса блоков тренировки. Блоки плавно растут и сжимаются при изменении настроек:
  * новые вырастают из нуля (@starting-style в styles.css), лишние сначала сжимаются,
- * а потом удаляются.
+ * а потом удаляются. Когда блоков много (dense), без анимации.
  */
 function Preview({ blocks }: { blocks: Block[] }) {
   const [shown, setShown] = useState(blocks)
@@ -116,6 +116,9 @@ function Preview({ blocks }: { blocks: Block[] }) {
     setPrev(blocks)
     setShown(blocks.length >= shown.length ? blocks : [...blocks, ...shown.slice(blocks.length)])
   }
+  // Сотни полосок тоньше пикселя: анимация не видна, а пересчёт раскладки у каждой
+  // в каждом кадре на телефоне дёргает интерфейс.
+  const dense = blocks.length > 90
   useEffect(() => {
     if (shown.length <= blocks.length) return
     const t = setTimeout(() => setShown(blocks), 450)
@@ -123,7 +126,11 @@ function Preview({ blocks }: { blocks: Block[] }) {
   }, [shown, blocks])
 
   return (
-    <div className="preview" aria-hidden="true" style={{ gap: blocks.length > 90 ? 0 : blocks.length > 40 ? 1 : 2 }}>
+    <div
+      className={'preview' + (dense ? ' dense' : '')}
+      aria-hidden="true"
+      style={{ gap: dense ? 0 : blocks.length > 40 ? 1 : 2 }}
+    >
       {shown.map((b, i) => (
         <span key={i} style={{ '--g': i < blocks.length ? b.d : 0, background: COLORS[b.t] } as CSSProperties} />
       ))}

@@ -14,13 +14,11 @@ export type RunView = {
   sec: number
   /** Секунд до конца тренировки. */
   remaining: number
-  /** Прогресс текущего блока, 0…1. */
-  progress: number
   paused: boolean
   soundOn: boolean
   /** Подсказки «звук выключен системой» и «экран может погаснуть». */
   hints: ReactNode
-  /** Заполнение текущего блока — Run двигает его каждый кадр через CSS-переменную --progress. */
+  /** Заполнение текущего блока — его анимирует Run (см. blockFill.ts). */
   fillRef: Ref<HTMLDivElement>
   onExit: () => void
   onPrev: () => void

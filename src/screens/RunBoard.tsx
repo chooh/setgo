@@ -51,7 +51,7 @@ export function RunBoard(v: RunView) {
       </div>
 
       <div className="ltime">
-        <div className="lfill" ref={v.fillRef} style={{ '--progress': v.progress } as CSSProperties} />
+        <div className="lfill" ref={v.fillRef} />
         <span className={beat ? 'beat' : undefined} key={sec}>
           <Clock seconds={sec} />
         </span>

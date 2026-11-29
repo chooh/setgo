@@ -4,6 +4,7 @@ import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import type { Settings } from '../workout'
+import { useBlockFill } from './blockFill'
 import { RunBoard } from './RunBoard'
 import type { RunView } from './runView'
 
@@ -25,7 +26,7 @@ type Props = {
 export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinish, onExit }: Props) {
   const t = useT()
   const [, rerender] = useReducer((x: number) => x + 1, 0)
-  const fillRef = useRef<HTMLDivElement>(null)
+  const fill = useBlockFill(timer)
   const lastBeep = useRef<number | null>(null)
   const shown = useRef('')
   const finishRef = useRef(onFinish)
@@ -52,13 +53,13 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
       const { finished, changed } = timer.advance(now)
       if (finished) {
         clearInterval(interval)
-        cancelAnimationFrame(raf)
         finishRef.current(timer.total)
         return
       }
       if (changed) {
         changeBeep()
         lastBeep.current = null
+        fill.restart()
       }
       const sec = Math.ceil(timer.remaining(now) / 1000)
       if (sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
@@ -67,34 +68,27 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
       }
       sync(now)
     }
-    let raf = 0
-    const draw = () => {
-      // Заполнение текущего блока: сверху вниз в портретной ориентации, слева направо в альбомной (см. --progress в стилях).
-      fillRef.current?.style.setProperty('--progress', String(timer.progress(Date.now())))
-      raf = requestAnimationFrame(draw)
-    }
     const interval = setInterval(tick, 50)
-    raf = requestAnimationFrame(draw)
-    return () => {
-      clearInterval(interval)
-      cancelAnimationFrame(raf)
-    }
+    return () => clearInterval(interval)
   }, [timer])
 
   const togglePause = () => {
     timer.togglePause(Date.now())
+    fill.restart()
     onChange()
     sync(Date.now())
   }
   const next = () => {
     if (!timer.jump(timer.idx + 1, Date.now())) return finishRef.current(timer.total)
     lastBeep.current = null
+    fill.restart()
     onChange()
     sync(Date.now())
   }
   const prev = () => {
     timer.back(Date.now())
     lastBeep.current = null
+    fill.restart()
     onChange()
     sync(Date.now())
   }
@@ -126,7 +120,6 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     idx: timer.idx,
     sec: Math.ceil(timer.remaining(now) / 1000),
     remaining: timer.totalRemaining(now),
-    progress: timer.progress(now),
     paused: timer.paused,
     soundOn,
     hints: (
@@ -139,7 +132,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         )}
       </div>
     ),
-    fillRef,
+    fillRef: fill.ref,
     onExit,
     onPrev: prev,
     onNext: next,
