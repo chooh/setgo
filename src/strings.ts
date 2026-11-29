@@ -15,6 +15,8 @@ export type Dict = {
   blocksTotal: (n: number) => string
   sound: string
   soundModes: Record<SoundMode, Mode>
+  /** Единственный режим со звуком там, где нет аудиосессии (Android, десктоп). */
+  soundMedia: Mode
   start: string
   installBanner: string
   install: string
@@ -79,6 +81,7 @@ const ru: Dict = {
     ambient: { label: 'Фоновые', note: 'Смешиваются с музыкой из других приложений. В беззвучном режиме не слышно.' },
     playback: { label: 'Всегда', note: 'Слышно и в беззвучном режиме, но музыка из других приложений остановится.' },
   },
+  soundMedia: { label: 'Со звуком', note: 'Сигналы идут через громкость медиа, как музыка и видео. Не слышно — прибавьте её кнопками громкости.' },
   start: 'Начать',
   installBanner: 'SetGo как приложение',
   install: 'Установить',
@@ -142,6 +145,7 @@ const en: Dict = {
     ambient: { label: 'Background', note: 'Mixes with music from other apps. Not heard in silent mode.' },
     playback: { label: 'Always', note: 'Heard even in silent mode, but music from other apps will stop.' },
   },
+  soundMedia: { label: 'On', note: 'Signals play at media volume, like music and video. Can’t hear them? Turn it up with the volume buttons.' },
   start: 'Start',
   installBanner: 'SetGo as an app',
   install: 'Install',
@@ -205,6 +209,7 @@ const ro: Dict = {
     ambient: { label: 'De fundal', note: 'Se amestecă cu muzica din alte aplicații. Nu se aude în modul silențios.' },
     playback: { label: 'Mereu', note: 'Se aude și în modul silențios, dar muzica din alte aplicații se va opri.' },
   },
+  soundMedia: { label: 'Cu sunet', note: 'Semnalele folosesc volumul media, ca muzica și video. Nu se aud? Mărește-l din butoanele de volum.' },
   start: 'Începe',
   installBanner: 'SetGo ca aplicație',
   install: 'Instalează',
@@ -268,6 +273,7 @@ const de: Dict = {
     ambient: { label: 'Im Hintergrund', note: 'Mischt sich mit Musik aus anderen Apps. Im Stumm-Modus nicht hörbar.' },
     playback: { label: 'Immer', note: 'Auch im Stumm-Modus hörbar, aber Musik aus anderen Apps wird angehalten.' },
   },
+  soundMedia: { label: 'An', note: 'Signale nutzen die Medienlautstärke wie Musik und Videos. Nicht zu hören? Mit den Lautstärketasten erhöhen.' },
   start: 'Starten',
   installBanner: 'SetGo als App',
   install: 'Installieren',
@@ -331,6 +337,7 @@ const es: Dict = {
     ambient: { label: 'De fondo', note: 'Se mezcla con la música de otras apps. No se oye en modo silencio.' },
     playback: { label: 'Siempre', note: 'Se oye también en modo silencio, pero la música de otras apps se detendrá.' },
   },
+  soundMedia: { label: 'Con sonido', note: 'Las señales usan el volumen multimedia, como la música y los vídeos. ¿No se oyen? Súbelo con los botones de volumen.' },
   start: 'Empezar',
   installBanner: 'SetGo como app',
   install: 'Instalar',
@@ -395,6 +402,7 @@ const fr: Dict = {
     ambient: { label: 'En fond', note: 'Se mélange à la musique des autres apps. Inaudible en mode silencieux.' },
     playback: { label: 'Toujours', note: 'Audible même en mode silencieux, mais la musique des autres apps s’arrêtera.' },
   },
+  soundMedia: { label: 'Avec son', note: 'Les signaux utilisent le volume multimédia, comme la musique et les vidéos. Inaudibles ? Montez-le avec les boutons de volume.' },
   start: 'Démarrer',
   installBanner: 'SetGo comme app',
   install: 'Installer',
@@ -458,6 +466,7 @@ const it: Dict = {
     ambient: { label: 'Sottofondo', note: 'Si mescola alla musica di altre app. Non si sente in modalità silenziosa.' },
     playback: { label: 'Sempre', note: 'Si sente anche in modalità silenziosa, ma la musica di altre app si fermerà.' },
   },
+  soundMedia: { label: 'Con suono', note: 'I segnali usano il volume multimediale, come musica e video. Non si sentono? Alzalo con i tasti del volume.' },
   start: 'Inizia',
   installBanner: 'SetGo come app',
   install: 'Installa',
@@ -521,6 +530,7 @@ const pl: Dict = {
     ambient: { label: 'W tle', note: 'Miesza się z muzyką z innych aplikacji. W trybie cichym niesłyszalne.' },
     playback: { label: 'Zawsze', note: 'Słychać nawet w trybie cichym, ale muzyka z innych aplikacji się zatrzyma.' },
   },
+  soundMedia: { label: 'Z dźwiękiem', note: 'Sygnały korzystają z głośności multimediów, jak muzyka i wideo. Nie słychać? Podgłośnij przyciskami głośności.' },
   start: 'Start',
   installBanner: 'SetGo jako aplikacja',
   install: 'Zainstaluj',
@@ -584,6 +594,7 @@ const uk: Dict = {
     ambient: { label: 'Фонові', note: 'Змішуються з музикою з інших застосунків. У беззвучному режимі не чути.' },
     playback: { label: 'Завжди', note: 'Чути й у беззвучному режимі, але музика з інших застосунків зупиниться.' },
   },
+  soundMedia: { label: 'Зі звуком', note: 'Сигнали йдуть через гучність медіа, як музика й відео. Не чути — додайте її кнопками гучності.' },
   start: 'Почати',
   installBanner: 'SetGo як застосунок',
   install: 'Встановити',

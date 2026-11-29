@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from './App'
 
 /** Название текущего блока и отсчёт на табло. */
@@ -107,12 +107,26 @@ it('блок ровно в минуту — сразу только секунд
 })
 
 it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {
+  // Аудиосессия есть только в Safari 17+: с ней три режима.
+  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true })
+  onTestFinished(() => void delete (navigator as { audioSession?: unknown }).audioSession)
   render(<App />)
   expect(screen.getByRole('radio', { name: 'Фоновые' }).getAttribute('aria-checked')).toBe('true')
   fireEvent.click(screen.getByRole('radio', { name: 'Всегда' }))
   expect(screen.getByRole('radio', { name: 'Всегда' }).getAttribute('aria-checked')).toBe('true')
   expect(screen.getByText(/музыка из других приложений остановится/)).toBeTruthy()
   expect(localStorage.getItem('setgo-sound')).toBe('playback')
+})
+
+it('режим звука без аудиосессии: только «без звука» и «со звуком»', () => {
+  localStorage.setItem('setgo-sound', 'playback')
+  render(<App />)
+  expect(screen.getAllByRole('radio').map(r => r.textContent)).toEqual(['Без звука', 'Со звуком'])
+  expect(screen.getByRole('radio', { name: 'Со звуком' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByText(/громкость медиа/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: 'Без звука' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Со звуком' }))
+  expect(localStorage.getItem('setgo-sound')).toBe('ambient')
 })
 
 it('кнопка звука на тренировке возвращает последний режим со звуком', () => {

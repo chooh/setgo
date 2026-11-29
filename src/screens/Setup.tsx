@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '../i18n'
+import type { Dict } from '../strings'
 import { InstallButton } from '../InstallButton'
 import { LangPicker } from '../LangPicker'
-import type { SoundMode } from '../sound'
+import { hasAudioSession, type SoundMode } from '../sound'
 import {
   COLORS,
   FIELDS,
@@ -93,7 +94,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
         </span>
         <SoundModes value={sound} onChange={onSound} />
       </div>
-      <p className="sound-note">{t.soundModes[sound].note}</p>
+      <p className="sound-note">{soundLabel(t, sound).note}</p>
 
       <div className="startbar">
         <button className="start" onClick={onStart}>
@@ -201,22 +202,36 @@ function Roll({ value, text }: { value: number; text: string }) {
   )
 }
 
-const SOUND_MODES: SoundMode[] = ['off', 'ambient', 'playback']
+/** Без аудиосессии остаются «Без звука» и «Со звуком»; сохранённый playback показываем как «Со звуком». */
+function soundModes(): SoundMode[] {
+  return hasAudioSession() ? ['off', 'ambient', 'playback'] : ['off', 'ambient']
+}
+
+function shownMode(m: SoundMode): SoundMode {
+  return m === 'playback' && !hasAudioSession() ? 'ambient' : m
+}
+
+function soundLabel(t: Dict, m: SoundMode) {
+  return hasAudioSession() || m === 'off' ? t.soundModes[m] : t.soundMedia
+}
 
 /** Выбор звука: сегменты с пилюлей, которая переезжает под выбранный. */
 function SoundModes({ value, onChange }: { value: SoundMode; onChange: (m: SoundMode) => void }) {
   const t = useT()
+  const modes = soundModes()
+  const shown = shownMode(value)
   return (
     <div
       className="seg"
       role="radiogroup"
       aria-labelledby="sound-label"
-      style={{ '--i': SOUND_MODES.indexOf(value) } as CSSProperties}
+      style={{ '--i': modes.indexOf(shown), '--n': modes.length } as CSSProperties}
     >
-      <span className="th" data-m={value} />
-      {SOUND_MODES.map(m => (
-        <button key={m} role="radio" aria-checked={value === m} onClick={() => onChange(m)}>
-          {t.soundModes[m].label}
+      {/* Без аудиосессии «Со звуком» — зелёный, как «Всегда»: голубой у «Фоновых» про смешивание с музыкой. */}
+      <span className="th" data-m={hasAudioSession() || shown === 'off' ? shown : 'playback'} />
+      {modes.map(m => (
+        <button key={m} role="radio" aria-checked={shown === m} onClick={() => onChange(m)}>
+          {soundLabel(t, m).label}
         </button>
       ))}
     </div>

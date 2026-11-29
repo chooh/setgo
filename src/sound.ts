@@ -28,10 +28,22 @@ function audioCtor(): typeof AudioContext | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
 }
 
+function audioSession() {
+  return (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+}
+
+/**
+ * Можно ли выбирать между ambient и playback. Без аудиосессии (Android, десктоп)
+ * оба режима звучат одинаково — через громкость медиа, — и выбор только путает.
+ */
+export function hasAudioSession() {
+  return !!audioSession()
+}
+
 export function setSoundMode(m: SoundMode) {
   mode = m
   // «Без звука» — тоже ambient: не держать сессию, которая прерывает чужую музыку.
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  const session = audioSession()
   try {
     if (session) session.type = m === 'playback' ? 'playback' : 'ambient'
   } catch {

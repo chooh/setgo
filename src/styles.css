@@ -446,13 +446,13 @@ button:focus-visible {
 .sound .flabel {
   padding: 0 4px;
 }
-/* Выбор звука: три сегмента и ползунок под выбранным (--i — его номер). */
+/* Выбор звука: --n сегментов и ползунок под выбранным (--i — его номер). */
 .seg {
   position: relative;
   /* z-index кнопок — только внутри, иначе они рисуются поверх прилипшей «Начать». */
   isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   padding: 4px;
   border-radius: 25px;
   background: var(--surface);
@@ -481,7 +481,7 @@ button:focus-visible {
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc((100% - 8px) / 3);
+  width: calc((100% - 8px) / var(--n));
   border-radius: 21px;
   background: var(--work);
   /* Пилюля не меняет размер и едет без перелёта: с пружиной она вылетала
