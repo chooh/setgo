@@ -704,8 +704,13 @@ button:focus-visible {
   line-height: 0.8;
   font-variant-numeric: tabular-nums;
 }
+/* У Oswald асцендер 1,193em, десцендер 0,289em: строка центрируется по середине
+   между ними (0,452em над базовой линией), а середина цифр — 0,404em. Без сдвига
+   цифры сидят на 0,05em ниже центра — при таком кегле это ~20px. top, а не
+   transform: transform занят анимацией beat. */
 .ltime > span {
   position: relative;
+  top: -0.05em;
 }
 .ltime > span.beat {
   animation: beat 0.5s ease-out;
