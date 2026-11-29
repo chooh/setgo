@@ -22,9 +22,11 @@ import '@fontsource/manrope/latin-ext-700.css'
 import '@fontsource/manrope/latin-ext-800.css'
 import './styles.css'
 import { App } from './App'
+import { installPressFeedback } from './press'
 import { fitToScreen } from './viewport'
 
 fitToScreen()
+installPressFeedback()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

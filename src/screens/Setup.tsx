@@ -1,9 +1,21 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { useT } from '../i18n'
 import { InstallButton } from '../InstallButton'
 import { LangPicker } from '../LangPicker'
 import type { SoundMode } from '../sound'
-import { COLORS, FIELDS, PRESETS, build, fmt, matchesPreset, stepped, totalSeconds, type Field, type Settings } from '../workout'
+import {
+  COLORS,
+  FIELDS,
+  PRESETS,
+  build,
+  fmt,
+  matchesPreset,
+  stepped,
+  totalSeconds,
+  type Block,
+  type Field,
+  type Settings,
+} from '../workout'
 
 type Props = {
   settings: Settings
@@ -15,12 +27,15 @@ type Props = {
   onUpdate?: () => void
 }
 
-const SOUND_MODES: SoundMode[] = ['off', 'ambient', 'playback']
-
 export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }: Props) {
   const t = useT()
   const blocks = build(settings)
-  const change = (f: Field, dir: 1 | -1) => onChange(s => ({ ...s, [f.k]: stepped(f, s[f.k], dir) }))
+  /** Шаг поля; false — упёрлись в предел, значение не изменилось. */
+  const change = (f: Field, dir: 1 | -1) => {
+    if (stepped(f, settings[f.k], dir) === settings[f.k]) return false
+    onChange(s => ({ ...s, [f.k]: stepped(f, s[f.k], dir) }))
+    return true
+  }
 
   return (
     <section className="screen" id="setup" aria-label={t.setup}>
@@ -54,28 +69,17 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
         ))}
       </div>
 
-      <div className="preview" aria-hidden="true">
-        {blocks.map((b, i) => (
-          <span key={i} style={{ flex: b.d, background: COLORS[b.t] }} />
-        ))}
-      </div>
+      <Preview blocks={blocks} />
 
       <div className="fields">
         {FIELDS.map(f => (
-          <div key={f.k} className={'field' + (f.k === 'cycleRest' && settings.cycles < 2 ? ' off' : '')}>
-            <span
-              className={'dot' + (f.type === 'count' ? ' count' : '')}
-              style={f.color ? { background: f.color } : undefined}
-            />
-            <span className="flabel">{t.fields[f.k]}</span>
-            <StepButton label={t.less(t.fields[f.k])} onStep={() => change(f, -1)}>
-              −
-            </StepButton>
-            <output aria-live="polite">{f.type === 'time' ? fmt(settings[f.k]) : settings[f.k]}</output>
-            <StepButton label={t.more(t.fields[f.k])} onStep={() => change(f, 1)}>
-              +
-            </StepButton>
-          </div>
+          <FieldRow
+            key={f.k}
+            field={f}
+            value={settings[f.k]}
+            off={f.k === 'cycleRest' && settings.cycles < 2}
+            onStep={dir => change(f, dir)}
+          />
         ))}
       </div>
 
@@ -87,19 +91,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
         <span className="flabel" id="sound-label">
           {t.sound}
         </span>
-        <div className="sound-modes" role="radiogroup" aria-labelledby="sound-label">
-          {SOUND_MODES.map(m => (
-            <button
-              key={m}
-              role="radio"
-              aria-checked={sound === m}
-              className={'chip' + (sound === m ? ' on' : '')}
-              onClick={() => onSound(m)}
-            >
-              {t.soundModes[m].label}
-            </button>
-          ))}
-        </div>
+        <SoundModes value={sound} onChange={onSound} />
       </div>
       <p className="sound-note">{t.soundModes[sound].note}</p>
 
@@ -112,18 +104,130 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
   )
 }
 
-/** Кнопка ± с автоповтором при удержании. */
-function StepButton({ label, onStep, children }: { label: string; onStep: () => void; children: string }) {
-  const timers = useRef<{ delay?: number; repeat?: number }>({})
+/**
+ * Полоса блоков тренировки. Блоки плавно растут и сжимаются при изменении настроек:
+ * новые вырастают из нуля (@starting-style в styles.css), лишние сначала сжимаются,
+ * а потом удаляются.
+ */
+function Preview({ blocks }: { blocks: Block[] }) {
+  const [shown, setShown] = useState(blocks)
+  const [prev, setPrev] = useState(blocks)
+  if (prev !== blocks) {
+    setPrev(blocks)
+    setShown(blocks.length >= shown.length ? blocks : [...blocks, ...shown.slice(blocks.length)])
+  }
+  useEffect(() => {
+    if (shown.length <= blocks.length) return
+    const t = setTimeout(() => setShown(blocks), 450)
+    return () => clearTimeout(t)
+  }, [shown, blocks])
+
+  return (
+    <div className="preview" aria-hidden="true" style={{ gap: blocks.length > 90 ? 0 : blocks.length > 40 ? 1 : 2 }}>
+      {shown.map((b, i) => (
+        <span key={i} style={{ '--g': i < blocks.length ? b.d : 0, background: COLORS[b.t] } as CSSProperties} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Строка настройки. При шаге строка вспыхивает своим цветом, значение прокатывается
+ * вверх или вниз, а у предела строка «качает головой».
+ */
+function FieldRow({
+  field: f,
+  value,
+  off,
+  onStep,
+}: {
+  field: Field
+  value: number
+  off: boolean
+  onStep: (dir: 1 | -1) => boolean
+}) {
+  const t = useT()
+  const [hot, setHot] = useState(0)
+  const [nope, setNope] = useState(false)
+  useEffect(() => {
+    if (!hot) return
+    const id = setTimeout(() => setHot(0), 200)
+    return () => clearTimeout(id)
+  }, [hot])
+
+  const step = (dir: 1 | -1) => {
+    const ok = onStep(dir)
+    if (ok) setHot(h => h + 1)
+    else setNope(true)
+    return ok
+  }
+
+  return (
+    <div
+      className={'field' + (off ? ' off' : '') + (hot ? ' hot' : '') + (nope ? ' nope' : '')}
+      style={{ '--c': f.color ?? 'var(--text)' } as CSSProperties}
+      onAnimationEnd={e => e.animationName === 'nope' && setNope(false)}
+    >
+      <span className={'dot' + (f.type === 'count' ? ' count' : '')} />
+      <span className="flabel">{t.fields[f.k]}</span>
+      <StepButton label={t.less(t.fields[f.k])} onStep={() => step(-1)}>
+        −
+      </StepButton>
+      <Roll value={value} text={f.type === 'time' ? fmt(value) : String(value)} />
+      <StepButton label={t.more(t.fields[f.k])} onStep={() => step(1)}>
+        +
+      </StepButton>
+    </div>
+  )
+}
+
+/** Значение, которое при изменении прокатывается: больше — снизу вверх, меньше — сверху вниз. */
+function Roll({ value, text }: { value: number; text: string }) {
+  const [roll, setRoll] = useState({ value, dir: 0, n: 0 })
+  if (roll.value !== value) setRoll({ value, dir: value > roll.value ? 1 : -1, n: roll.n + 1 })
+  return (
+    <output aria-live="polite">
+      <span key={roll.n} className={roll.dir > 0 ? 'up' : roll.dir < 0 ? 'dn' : undefined}>
+        {text}
+      </span>
+    </output>
+  )
+}
+
+const SOUND_MODES: SoundMode[] = ['off', 'ambient', 'playback']
+
+/** Выбор звука: сегменты с пилюлей, которая переезжает под выбранный. */
+function SoundModes({ value, onChange }: { value: SoundMode; onChange: (m: SoundMode) => void }) {
+  const t = useT()
+  return (
+    <div
+      className="seg"
+      role="radiogroup"
+      aria-labelledby="sound-label"
+      style={{ '--i': SOUND_MODES.indexOf(value) } as CSSProperties}
+    >
+      <span className="th" data-m={value} />
+      {SOUND_MODES.map(m => (
+        <button key={m} role="radio" aria-checked={value === m} onClick={() => onChange(m)}>
+          {t.soundModes[m].label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Кнопка ± с автоповтором при удержании: через 420 мс — каждые 90 мс,
+ * после 1,8 с удержания — вдвое чаще. onStep возвращает false у предела — повтор стоп.
+ */
+function StepButton({ label, onStep, children }: { label: string; onStep: () => boolean; children: string }) {
+  const timer = useRef<number | undefined>(undefined)
   const step = useRef(onStep)
   useEffect(() => {
     step.current = onStep
   })
 
-  const stop = () => {
-    clearTimeout(timers.current.delay)
-    clearInterval(timers.current.repeat)
-  }
+  const stop = () => clearTimeout(timer.current)
   useEffect(() => stop, [])
 
   return (
@@ -132,11 +236,14 @@ function StepButton({ label, onStep, children }: { label: string; onStep: () => 
       aria-label={label}
       onPointerDown={e => {
         e.preventDefault()
-        step.current()
         stop()
-        timers.current.delay = window.setTimeout(() => {
-          timers.current.repeat = window.setInterval(() => step.current(), 70)
-        }, 420)
+        if (!step.current()) return
+        const t0 = performance.now()
+        const repeat = () => {
+          if (!step.current()) return
+          timer.current = window.setTimeout(repeat, performance.now() - t0 > 1800 ? 45 : 90)
+        }
+        timer.current = window.setTimeout(repeat, 420)
       }}
       onPointerUp={stop}
       onPointerLeave={stop}

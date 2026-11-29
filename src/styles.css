@@ -12,6 +12,8 @@
   --rest: #ef4b3b;
   --prep: #f8f35a;
   --long: #62b0ff;
+  /* Пружина с перелётом — для отпускания кнопок и ползунков. */
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
   --display: 'Oswald', 'Arial Narrow', 'Roboto Condensed', Impact, sans-serif;
   --body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
@@ -72,6 +74,22 @@ button {
   border: 0;
   background: none;
   cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.5s var(--spring),
+    border-radius 0.5s var(--spring),
+    background-color 0.35s,
+    color 0.35s;
+}
+/* Нажатие (класс ставит src/press.ts): быстро сжаться и сменить цвет,
+   отпускание — медленно и с пружиной (переходы выше). */
+button.down {
+  transform: scale(0.94);
+  transition:
+    transform 0.09s ease-out,
+    border-radius 0.12s ease-out,
+    background-color 0.05s,
+    color 0.05s;
 }
 button:focus-visible {
   outline: 3px solid var(--stat-1);
@@ -299,6 +317,12 @@ button:focus-visible {
   background: var(--work);
   color: #000;
 }
+.chip.down {
+  transform: scale(0.86);
+  border-radius: 12px;
+  background: var(--prep);
+  color: #000;
+}
 .fields {
   display: flex;
   flex-direction: column;
@@ -314,6 +338,25 @@ button:focus-visible {
   gap: 12px;
   padding: 10px 8px 10px 12px;
   border-radius: 14px;
+  transition:
+    background-color 0.45s,
+    opacity 0.3s;
+}
+/* Вспышка строки при шаге: --c — цвет поля (у счётчиков — цвет текста). */
+.field.hot {
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+  transition-duration: 0.05s;
+}
+.field.nope {
+  animation: nope 0.32s;
+}
+@keyframes nope {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
 }
 .field + .field {
   border-top: 1px solid var(--line);
@@ -327,6 +370,11 @@ button:focus-visible {
   height: 12px;
   border-radius: 4px;
   flex: none;
+  background: var(--c);
+  transition: transform 0.5s var(--spring);
+}
+.field.hot .dot {
+  transform: scale(1.5) rotate(45deg);
 }
 .dot.count {
   background: transparent;
@@ -342,8 +390,33 @@ button:focus-visible {
   font-weight: 600;
   font-size: 26px;
   min-width: 76px;
+  height: 40px;
+  line-height: 40px;
+  overflow: hidden;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.field output span {
+  display: block;
+}
+/* Прокрутка значения: больше — новое въезжает снизу, меньше — сверху. */
+.field output .up {
+  animation: roll-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.field output .dn {
+  animation: roll-dn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+@keyframes roll-up {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+}
+@keyframes roll-dn {
+  from {
+    transform: translateY(-70%);
+    opacity: 0;
+  }
 }
 .step {
   width: 44px;
@@ -356,23 +429,73 @@ button:focus-visible {
   touch-action: manipulation;
   user-select: none;
 }
-.step:active {
-  transform: scale(0.94);
+.step.down {
+  transform: scale(0.8);
+  border-radius: 22px;
+  background: var(--c);
+  color: #000;
+}
+.field:has(.dot.count) .step.down {
+  color: var(--bg);
 }
 .sound {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  gap: 10px;
   margin-top: 14px;
-  padding: 0 4px;
 }
 .sound .flabel {
-  flex: none;
+  padding: 0 4px;
 }
-.sound-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* Выбор звука: три сегмента и ползунок под выбранным (--i — его номер). */
+.seg {
+  position: relative;
+  /* z-index кнопок — только внутри, иначе они рисуются поверх прилипшей «Начать». */
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 25px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.seg button {
+  position: relative;
+  z-index: 1;
+  height: 42px;
+  padding: 0 6px;
+  border-radius: 21px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seg button[aria-checked='true'] {
+  color: #000;
+}
+.seg button.down {
+  transform: scale(0.9);
+}
+.th {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 21px;
+  background: var(--work);
+  /* Пилюля не меняет размер и едет без перелёта: с пружиной она вылетала
+     за край сегментов (и появлялась прокрутка). */
+  transform: translateX(calc(var(--i) * 100%));
+  transition:
+    transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s;
+}
+.th[data-m='off'] {
+  background: #a5a59d;
+}
+.th[data-m='ambient'] {
+  background: var(--long);
 }
 .sound-note {
   margin: 8px 4px 0;
@@ -427,20 +550,31 @@ button:focus-visible {
   letter-spacing: 1px;
   flex: none;
 }
-.start:active {
-  transform: scale(0.98);
+.start.down {
+  transform: scale(0.95);
+  border-radius: 36px;
+  background: var(--prep);
 }
+/* Полоса блоков: доля блока — его длительность (--g). Изменения перетекают с пружиной. */
 .preview {
   display: flex;
-  height: 10px;
-  border-radius: 5px;
+  height: 56px;
+  border-radius: 16px;
   overflow: hidden;
-  gap: 2px;
   margin-bottom: 18px;
 }
 .preview span {
-  display: block;
-  height: 100%;
+  flex: var(--g) 1 0;
+  min-width: 0;
+  transition:
+    flex-grow 0.6s cubic-bezier(0.2, 1.3, 0.4, 1),
+    background-color 0.3s;
+}
+/* Новый блок вырастает из нуля. */
+@starting-style {
+  .preview span {
+    flex-grow: 0;
+  }
 }
 
 /* ---------- Run ---------- */
@@ -546,6 +680,10 @@ button:focus-visible {
   font-weight: 700;
   width: 100%;
 }
+.ghost.down {
+  background: var(--text);
+  color: var(--bg);
+}
 .btns {
   display: flex;
   flex-direction: column;
@@ -557,6 +695,17 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .flash {
     display: none;
+  }
+  button,
+  .field,
+  .dot,
+  .th,
+  .preview span {
+    transition-duration: 0.01s !important;
+  }
+  .field.nope,
+  .field output span {
+    animation: none;
   }
 }
 
@@ -648,6 +797,11 @@ button:focus-visible {
   border-radius: 50%;
   background: #1d1d1d;
   color: var(--lc);
+}
+.lbtn.down {
+  transform: scale(0.84);
+  background: #fff;
+  color: #000;
 }
 .lbtn svg {
   width: 46%;
