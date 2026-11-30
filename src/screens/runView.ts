@@ -24,6 +24,10 @@ export type RunView = {
   onPrev: () => void
   onNext: () => void
   onPause: () => void
+  /** Тап по отсчёту — обычно пауза, см. Run. */
+  onTap: () => void
+  /** Свайп к следующему блоку — в последнем ничего не делает, см. Run. */
+  onSwipeNext: () => void
   onToggleSound: () => void
 }
 

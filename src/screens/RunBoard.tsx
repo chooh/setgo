@@ -4,6 +4,7 @@ import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
 import { useT } from '../i18n'
 import { fmt } from '../workout'
 import { CloseButton } from './CloseButton'
+import { useTapSwipe } from './gestures'
 import { isBeat, type RunView } from './runView'
 
 /**
@@ -12,6 +13,8 @@ import { isBeat, type RunView } from './runView'
  * В центре огромный отсчёт с полосой прогресса, внизу раунд, следующий блок и цикл.
  * Разметка одна для обеих ориентаций, различаются только стили: в портретной название
  * блока строкой ниже кнопок, а «Осталось» переезжает из шапки вниз, между раундом и циклом.
+ *
+ * Тап по отсчёту — пауза, свайп влево — следующий блок, вправо — предыдущий (как кнопки).
  *
  * Последнюю минуту блока отсчёт — только секунды, крупно на всю ширину. В блоках до минуты
  * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
@@ -23,6 +26,7 @@ export function RunBoard(v: RunView) {
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
   const short = v.sec < 60 || cur.d <= 60
+  const gestures = useTapSwipe({ onTap: v.onTap, onSwipeLeft: v.onSwipeNext, onSwipeRight: v.onPrev })
 
   return (
     <div className={'land' + (v.paused ? ' paused' : '')} data-t={cur.t}>
@@ -54,7 +58,7 @@ export function RunBoard(v: RunView) {
         </div>
       </div>
 
-      <div className="ltime">
+      <div className="ltime" {...gestures}>
         <div className="lfill" ref={v.fillRef} />
         {/* Обёртка — для влёта цифр при старте, внутренний span пересоздаётся каждую секунду ради пульсации. */}
         <span className={'lclock' + (short ? ' short' : '')}>

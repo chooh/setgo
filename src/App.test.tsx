@@ -187,3 +187,104 @@ it('без сохранённого выбора язык берётся из б
   expect(screen.getByRole('button', { name: 'Starten' })).toBeTruthy()
   expect(document.title).toBe('SetGo — Intervall-Timer')
 })
+
+/** Жесты на отсчёте. click браузер присылает только после тапа — его шлём отдельно. */
+function gestures() {
+  const time = document.querySelector('.ltime')!
+  const at = (x: number, y = 200) => ({ isPrimary: true, button: 0, pointerId: 1, clientX: 200 + x, clientY: y })
+  return {
+    tap: () => fireEvent.click(time),
+    /** Взмах на dx (и dy) за ms миллисекунд. */
+    swipe: (dx: number, ms = 80, dy = 0) => {
+      fireEvent.pointerDown(time, at(0))
+      act(() => vi.advanceTimersByTime(ms))
+      fireEvent.pointerUp(time, at(dx, 200 + dy))
+    },
+    at,
+    time,
+  }
+}
+const paused = () => !!document.querySelector('.land.paused')
+
+it('тап по отсчёту — пауза, свайпы — соседние блоки', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const { tap, swipe, at, time } = gestures()
+
+  tap()
+  expect(paused()).toBe(true)
+  tap()
+  expect(paused()).toBe(false)
+
+  swipe(-120)
+  expect(block()).toBe('Работа')
+  // Если палец отпустили на табло, после свайпа может прийти и click — он не тап.
+  fireEvent.click(time)
+  expect(paused()).toBe(false)
+  swipe(-120)
+  expect(block()).toBe('Отдых')
+  swipe(120)
+  expect(block()).toBe('Работа')
+  swipe(-60, 80, 120) // вертикальный — не свайп
+  expect(block()).toBe('Работа')
+
+  // Медленное перетаскивание — не свайп.
+  fireEvent.pointerDown(time, at(0))
+  for (let x = -10; x >= -120; x -= 10) {
+    act(() => vi.advanceTimersByTime(100))
+    fireEvent.pointerMove(time, at(x))
+  }
+  fireEvent.pointerUp(time, at(-120))
+  expect(block()).toBe('Работа')
+
+  // Палец постоял, потом взмах: скорость меряется в конце жеста.
+  fireEvent.pointerDown(time, at(0))
+  act(() => vi.advanceTimersByTime(1000))
+  fireEvent.pointerMove(time, at(-5))
+  act(() => vi.advanceTimersByTime(60))
+  fireEvent.pointerUp(time, at(-80))
+  expect(block()).toBe('Отдых')
+  expect(paused()).toBe(false) // ни один жест не поставил паузу
+})
+
+it('отмена касания второго пальца не сбивает свайп первого', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const { at, time } = gestures()
+  fireEvent.pointerDown(time, at(0))
+  fireEvent.pointerCancel(time, { pointerId: 2 })
+  act(() => vi.advanceTimersByTime(80))
+  fireEvent.pointerUp(time, at(-120))
+  expect(block()).toBe('Работа')
+})
+
+it('в последнем блоке свайп вперёд не завершает тренировку', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ prep: 0, work: 30, rest: 0, rounds: 1, cycles: 1, cycleRest: 0 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  gestures().swipe(-120)
+  expect(block()).toBe('Работа')
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
+  expect(screen.getByText('Готово!')).toBeTruthy()
+})
+
+it('подсказка «коснитесь экрана»: первый тап по табло её чинит, паузу не ставит', async () => {
+  // Запрет гаснуть экрану не дают (например, iOS в энергосбережении).
+  Object.defineProperty(navigator, 'wakeLock', { value: { request: () => Promise.reject(new Error('denied')) }, configurable: true })
+  onTestFinished(() => void delete (navigator as { wakeLock?: unknown }).wakeLock)
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  await act(async () => {})
+  expect(screen.getByText('Экран может погаснуть — коснитесь экрана')).toBeTruthy()
+
+  const { tap } = gestures()
+  tap()
+  expect(paused()).toBe(false)
+  await act(async () => {})
+  // Не помогло — подсказка осталась, но дальше тап снова ставит паузу.
+  expect(screen.getByText('Экран может погаснуть — коснитесь экрана')).toBeTruthy()
+  tap()
+  expect(paused()).toBe(true)
+})

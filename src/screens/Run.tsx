@@ -109,6 +109,26 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
+  // Подсказка просит коснуться экрана — такой тап по табло только включает звук и запрет
+  // гаснуть экрану (onClickCapture ниже), паузу не ставит. Но один раз: если починить
+  // не вышло (скажем, iOS в энергосбережении не даёт держать экран), следующий тап — пауза.
+  // Снова первый тап проглатывается, только когда проблема хоть раз ушла.
+  const tapToFix = (soundOn && audio === 'locked') || wake === 'failed'
+  const fixed = !tapToFix && wake !== 'pending'
+  const swallowTap = useRef(true)
+  useEffect(() => {
+    if (fixed) swallowTap.current = true
+  }, [fixed])
+  const tap = () => {
+    if (tapToFix && swallowTap.current) swallowTap.current = false
+    else togglePause()
+  }
+  // Случайный взмах не должен завершать тренировку: в последнем блоке свайп вперёд
+  // ничего не делает, закончить можно кнопкой.
+  const swipeNext = () => {
+    if (timer.idx < timer.blocks.length - 1) next()
+  }
+
   const toggleSound = () => {
     ensureAudio()
     onToggleSound()
@@ -137,6 +157,8 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     onPrev: prev,
     onNext: next,
     onPause: togglePause,
+    onTap: tap,
+    onSwipeNext: swipeNext,
     onToggleSound: toggleSound,
   }
 

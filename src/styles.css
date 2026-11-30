@@ -893,6 +893,10 @@ button:focus-visible {
   font-size: min(39cqw, 60cqh);
   line-height: 0.8;
   font-variant-numeric: tabular-nums;
+  /* Тап — пауза, свайп — соседний блок (gestures.ts): браузер не должен забирать свайп себе,
+     но масштабирование щипком остаётся ему. */
+  cursor: pointer;
+  touch-action: pinch-zoom;
 }
 /* У Oswald асцендер 1,193em, десцендер 0,289em: строка центрируется по середине
    между ними (0,452em над базовой линией), а середина цифр — 0,404em. Без сдвига
@@ -903,6 +907,9 @@ button:focus-visible {
   display: flex;
   position: relative;
   top: -0.05em;
+  /* Цифры пересоздаются каждую секунду: если палец нажал на цифру, а отпустил уже после
+     её замены, click может потеряться. Пусть касание всегда приходится на .ltime. */
+  pointer-events: none;
   /* При старте цифры влетают. */
   animation: slam 0.7s 0.1s var(--spring) both;
   transition: font-size 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
