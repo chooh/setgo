@@ -393,3 +393,90 @@ it('For Time без лимита сам заканчивается на 99:59 �
   act(() => vi.advanceTimersByTime(60_000))
   expect(document.querySelector('.donestats')!.textContent).toBe('99:59время')
 })
+
+it('время вводится с клавиатуры: цифры справа, первая заменяет прежнее значение', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  const work = screen.getByRole('textbox', { name: 'Работа' }) as HTMLInputElement
+  expect(work.value).toBe('00:20')
+
+  fireEvent.focus(work)
+  fireEvent.change(work, { target: { value: '00:201' } })
+  expect(work.value).toBe('00:01')
+  fireEvent.change(work, { target: { value: '00:013' } })
+  fireEvent.change(work, { target: { value: '00:130' } })
+  expect(work.value).toBe('01:30')
+  fireEvent.blur(work)
+  expect(work.value).toBe('01:30')
+  expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ work: 90 })
+
+  // Escape — отмена.
+  fireEvent.focus(work)
+  fireEvent.change(work, { target: { value: '01:305' } })
+  fireEvent.keyDown(work, { key: 'Escape' })
+  fireEvent.blur(work)
+  expect(work.value).toBe('01:30')
+
+  // Стёртые до конца цифры возвращают прежнее значение, а не минимум.
+  fireEvent.focus(work)
+  fireEvent.change(work, { target: { value: '01:307' } })
+  expect(work.value).toBe('00:07')
+  fireEvent.change(work, { target: { value: '00:0' } })
+  expect(work.value).toBe('01:30')
+  fireEvent.blur(work)
+  expect(work.value).toBe('01:30')
+  expect(work.closest('.field')!.classList.contains('nope')).toBe(false)
+})
+
+it('± при открытой клавиатуре отменяет черновик: уход с поля его не записывает', () => {
+  render(<App />)
+  const rounds = screen.getByRole('textbox', { name: 'Раунды' }) as HTMLInputElement
+  fireEvent.focus(rounds)
+  fireEvent.change(rounds, { target: { value: '81' } })
+  fireEvent.change(rounds, { target: { value: '12' } })
+  expect(rounds.value).toBe('12')
+  fireEvent.click(screen.getByRole('button', { name: 'Больше: Раунды' }))
+  expect(rounds.value).toBe('9')
+  fireEvent.blur(rounds)
+  expect(rounds.value).toBe('9')
+  expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ rounds: 9 })
+})
+
+it('нули в начале не теряют ввод: 0, 0, 5 — 00:05', () => {
+  render(<App />)
+  const work = screen.getByRole('textbox', { name: 'Работа' }) as HTMLInputElement
+  fireEvent.focus(work)
+  fireEvent.change(work, { target: { value: '00:400' } })
+  expect(work.value).toBe('00:00')
+  fireEvent.change(work, { target: { value: '00:000' } })
+  expect(work.value).toBe('00:00')
+  fireEvent.change(work, { target: { value: '00:005' } })
+  fireEvent.blur(work)
+  expect(work.value).toBe('00:05')
+})
+
+it('введённое за пределом встаёт на предел, строка качает головой', () => {
+  render(<App />)
+  const rounds = screen.getByRole('textbox', { name: 'Раунды' }) as HTMLInputElement
+  fireEvent.focus(rounds)
+  fireEvent.change(rounds, { target: { value: '899' } })
+  expect(rounds.value).toBe('99')
+  fireEvent.blur(rounds)
+  expect(rounds.value).toBe('50')
+  expect(rounds.closest('.field')!.classList.contains('nope')).toBe(true)
+})
+
+it('For Time: ноль в лимите — без предела', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'На время' }))
+  const cap = screen.getByRole('textbox', { name: 'Лимит' }) as HTMLInputElement
+  fireEvent.focus(cap)
+  fireEvent.change(cap, { target: { value: '∞5' } })
+  fireEvent.blur(cap)
+  expect(cap.value).toBe('00:05')
+  fireEvent.focus(cap)
+  fireEvent.change(cap, { target: { value: '00:050' } })
+  expect(cap.value).toBe('00:00')
+  fireEvent.blur(cap)
+  expect(cap.value).toBe('∞')
+})

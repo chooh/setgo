@@ -150,11 +150,37 @@ export function build(s: Settings): Block[] {
 
 export const totalSeconds = (blocks: Block[]) => blocks.reduce((a, x) => a + x.d, 0)
 
-/** Шаг кнопок ±: 5 секунд до минуты, 15 секунд — после. */
+export const clamp = (f: Field, value: number) => Math.min(f.max, Math.max(f.min, value))
+
+/**
+ * Шаг кнопок ±: 5 секунд до минуты, 15 секунд — после. Значение, введённое
+ * с клавиатуры не по сетке (0:47), сначала встаёт на ближайшее по пути (0:50 или 0:45).
+ */
 export function stepped(f: Field, value: number, dir: 1 | -1): number {
   let step = 1
   if (f.type === 'time') step = (dir > 0 ? value >= 60 : value > 60) ? 15 : 5
-  return Math.min(f.max, Math.max(f.min, value + dir * step))
+  const snapped = (dir > 0 ? Math.floor : Math.ceil)(value / step) * step
+  return clamp(f, snapped + dir * step)
+}
+
+/** Сколько цифр вводится с клавиатуры: у времени мм:сс, у счётчиков — две. */
+export const entryWidth = (f: Field) => (f.type === 'time' ? 4 : 2)
+
+/**
+ * Цифры, введённые с клавиатуры, — в значение поля, без ограничений.
+ * У времени последние две цифры — секунды, остальные — минуты:
+ * «130» — 1:30, «90» — тоже 1:30.
+ */
+export function fromDigits(f: Field, digits: string): number {
+  const n = Number(digits)
+  return f.type === 'time' ? Math.floor(n / 100) * 60 + (n % 100) : n
+}
+
+/** Цифры ввода как на табло: время — мм:сс с нулями слева («13» — 00:13). */
+export function showDigits(f: Field, digits: string): string {
+  if (f.type !== 'time') return digits
+  const d = digits.padStart(4, '0')
+  return d.slice(0, 2) + ':' + d.slice(2)
 }
 
 export const matchesPreset = (s: Settings, v: Partial<Settings>) =>

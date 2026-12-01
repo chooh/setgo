@@ -10,9 +10,13 @@ import {
   PRESETS,
   OPEN_PREVIEW,
   build,
+  clamp,
+  entryWidth,
   fmt,
+  fromDigits,
   isOpen,
   matchesPreset,
+  showDigits,
   stepped,
   totalSeconds,
   type Block,
@@ -87,6 +91,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
             value={settings[f.k]}
             off={f.k === 'cycleRest' && settings.cycles < 2}
             onStep={dir => change(f, dir)}
+            onSet={v => onChange(s => ({ ...s, [f.k]: v }))}
           />
         ))}
       </div>
@@ -151,18 +156,21 @@ function Preview({ blocks }: { blocks: Block[] }) {
 
 /**
  * Строка настройки. При шаге строка вспыхивает своим цветом, значение прокатывается
- * вверх или вниз, а у предела строка «качает головой».
+ * вверх или вниз, а у предела строка «качает головой». Значение можно ввести
+ * с клавиатуры: введённое за пределом встаёт на предел, и строка тоже «качает головой».
  */
 function FieldRow({
   field: f,
   value,
   off,
   onStep,
+  onSet,
 }: {
   field: Field
   value: number
   off: boolean
   onStep: (dir: 1 | -1) => boolean
+  onSet: (value: number) => void
 }) {
   const t = useT()
   const [hot, setHot] = useState(0)
@@ -180,6 +188,16 @@ function FieldRow({
     return ok
   }
 
+  const enter = (v: number) => {
+    const c = clamp(f, v)
+    if (c !== value) {
+      onSet(c)
+      setHot(h => h + 1)
+    }
+    if (c !== v) setNope(true)
+  }
+  const text = f.zeroIsOpen && !value ? '∞' : f.type === 'time' ? fmt(value) : String(value)
+
   return (
     <div
       className={'field' + (off ? ' off' : '') + (hot ? ' hot' : '') + (nope ? ' nope' : '')}
@@ -191,7 +209,10 @@ function FieldRow({
       <StepButton label={t.less(t.fields[f.k])} onStep={() => step(-1)}>
         −
       </StepButton>
-      <Roll value={value} text={f.zeroIsOpen && !value ? '∞' : f.type === 'time' ? fmt(value) : String(value)} />
+      <span className="val">
+        <Roll value={value} text={text} />
+        <Entry field={f} text={text} label={t.fields[f.k]} onEnter={enter} onStep={step} />
+      </span>
       <StepButton label={t.more(t.fields[f.k])} onStep={() => step(1)}>
         +
       </StepButton>
@@ -209,6 +230,82 @@ function Roll({ value, text }: { value: number; text: string }) {
         {text}
       </span>
     </output>
+  )
+}
+
+/**
+ * Ввод с клавиатуры поверх значения: касание открывает цифровую клавиатуру.
+ * Цифры вписываются справа, как в микроволновке: 1, 3, 0 — 01:30. Пока ничего
+ * не введено, видно прежнее значение, первая цифра его заменяет; стёртые до конца
+ * цифры возвращают его же. Enter или уход с поля — принять, Escape — отменить,
+ * стрелки — как ±.
+ */
+function Entry({
+  field: f,
+  text,
+  label,
+  onEnter,
+  onStep,
+}: {
+  field: Field
+  text: string
+  label: string
+  onEnter: (value: number) => void
+  onStep: (dir: 1 | -1) => boolean
+}) {
+  /** Введённые цифры; null — ничего не введено, видно прежнее значение. */
+  const [draft, setDraft] = useState<string | null>(null)
+  // Значение поменялось снаружи (± при открытой клавиатуре, пресет): черновик устарел,
+  // иначе уход с поля записал бы его поверх.
+  const [base, setBase] = useState(text)
+  if (base !== text) {
+    setBase(text)
+    setDraft(null)
+  }
+  const cancel = useRef(false)
+  const shown = draft === null ? text : showDigits(f, draft)
+
+  return (
+    <input
+      className={draft === null ? 'fresh' : undefined}
+      type="text"
+      inputMode="numeric"
+      enterKeyHint="done"
+      autoComplete="off"
+      aria-label={label}
+      value={shown}
+      onChange={e => {
+        // Курсор всегда в конце: цифр стало больше — новые дописаны в конец, меньше — стёрта последняя.
+        const typed = e.target.value.replace(/\D/g, '')
+        const had = shown.replace(/\D/g, '')
+        if (typed.length > had.length) {
+          const next = ((draft ?? '') + typed.slice(had.length)).replace(/^0+(?=\d)/, '')
+          setDraft(next.slice(-entryWidth(f)))
+        } else setDraft(draft?.slice(0, -1) || null)
+      }}
+      // Цифры дописываются только в конец: курсор, поставленный в середину, возвращается туда.
+      onSelect={e => {
+        const el = e.currentTarget
+        const n = el.value.length
+        if (el.selectionStart !== n || el.selectionEnd !== n) el.setSelectionRange(n, n)
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        else if (e.key === 'Escape') {
+          cancel.current = true
+          e.currentTarget.blur()
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          setDraft(null)
+          onStep(e.key === 'ArrowUp' ? 1 : -1)
+        }
+      }}
+      onBlur={() => {
+        if (draft !== null && !cancel.current) onEnter(fromDigits(f, draft))
+        cancel.current = false
+        setDraft(null)
+      }}
+    />
   )
 }
 

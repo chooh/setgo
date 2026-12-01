@@ -436,6 +436,46 @@ button:focus-visible {
     opacity: 0;
   }
 }
+/* Ввод с клавиатуры (Entry) — прозрачный поверх значения, пока его не коснулись. */
+/* grid — чтобы у output, как у прежнего элемента строки, работала min-width. */
+.val {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+.val input {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: 600 26px var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  /* Без этого iOS Safari не даёт печатать: body запрещает выделение. */
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.val input:focus {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--c);
+  color: var(--text);
+  caret-color: var(--c);
+}
+/* Прежнее значение, пока ничего не введено: первая цифра его заменит. */
+.val input.fresh:focus {
+  color: var(--muted);
+}
+.val:focus-within output {
+  visibility: hidden;
+}
 .step {
   flex: none;
   width: 44px;
