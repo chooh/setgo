@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon, StopIcon } from '../icons'
 import { useT } from '../i18n'
-import { fmt, isOpen } from '../workout'
+import { fmt, isOpen, isResultBlock } from '../workout'
 import { CloseButton } from './CloseButton'
 import { useTapSwipe } from './gestures'
 import { isBeat, type RunView } from './runView'
@@ -19,8 +19,8 @@ import { isBeat, type RunView } from './runView'
  * Последнюю минуту блока отсчёт — только секунды, крупно на всю ширину. В блоках до минуты
  * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
  *
- * Секундомер показывает прошедшее время, «вперёд» у него — «Стоп» (к итогу). Без предела
- * у него нет «Осталось» и заливки. У секундомера и таймера нет раундов и циклов.
+ * Секундомер показывает прошедшее время, без предела у него нет «Осталось» и заливки.
+ * В основном блоке AMRAP и For Time «вперёд» — «Стоп» (к итогу), раундов и циклов у них нет.
  */
 export function RunBoard(v: RunView) {
   const t = useT()
@@ -29,6 +29,7 @@ export function RunBoard(v: RunView) {
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
   const intervals = settings.mode === 'intervals'
+  const result = isResultBlock(settings.mode, v.blocks, v.idx)
   const open = isOpen(v.blocks.at(-1)!)
   const shown = cur.up ? cur.d - sec : sec
   // Секундомер считает от нуля: только секунды, если весь он не дольше минуты.
@@ -61,8 +62,8 @@ export function RunBoard(v: RunView) {
           <button className="lbtn pp" aria-label={v.paused ? t.resume : t.pause} onClick={v.onPause}>
             {v.paused ? <PlayIcon /> : <PauseIcon />}
           </button>
-          <button className="lbtn" aria-label={cur.up ? t.stop : t.next} onClick={v.onNext}>
-            {cur.up ? <StopIcon /> : <NextIcon />}
+          <button className="lbtn" aria-label={result ? t.stop : t.next} onClick={v.onNext}>
+            {result ? <StopIcon /> : <NextIcon />}
           </button>
         </div>
       </div>

@@ -40,10 +40,11 @@ it('запись старой версии, без режима, — интер�
   expect(loadRun(15_000)).toMatchObject({ name: 'run', settings: { mode: 'intervals' } })
 })
 
-it('неизвестный режим в записи — интервалы', () => {
+it('неизвестный режим в записи — тренировка забывается: снимок таймера от других блоков', () => {
   const t = started(0)
   localStorage.setItem('setgo-run', JSON.stringify({ settings: { ...settings, mode: 'whatever' }, timer: t.snapshot(), savedAt: 0 }))
-  expect(loadRun(15_000)).toMatchObject({ name: 'run', settings: { mode: 'intervals' } })
+  expect(loadRun(15_000)).toBeNull()
+  expect(localStorage.getItem('setgo-run')).toBeNull()
 })
 
 it('испорченная запись игнорируется', () => {

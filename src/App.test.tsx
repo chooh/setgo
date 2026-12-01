@@ -351,7 +351,7 @@ it('подсказка «коснитесь экрана»: первый тап 
   expect(paused()).toBe(true)
 })
 
-it('в AMRAP и For Time свайп назад не обнуляет основной блок, кнопка — обнуляет', () => {
+it('в AMRAP и For Time свайп и стрелка назад не обнуляют основной блок, кнопка — обнуляет', () => {
   localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'up', prep: 0, cap: 0 }))
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
@@ -359,6 +359,10 @@ it('в AMRAP и For Time свайп назад не обнуляет основ�
   expect(clock()).toBe('00:08')
   gestures().swipe(120)
   expect(clock()).toBe('00:08')
+  fireEvent.keyDown(document, { code: 'ArrowLeft' })
+  expect(clock()).toBe('00:08')
+  fireEvent.keyDown(document, { code: 'ArrowRight' })
+  expect(block()).toBe('Работа') // и стрелка вперёд в последнем блоке не завершает
   fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
   expect(clock()).toBe('00:00')
 })
@@ -368,4 +372,24 @@ it('неизвестный режим в хранилище — интервал
   render(<App />)
   expect(screen.getByText('Раунды')).toBeTruthy()
   expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ mode: 'intervals', work: 30 })
+})
+
+it('AMRAP: в основном блоке «Стоп» — итог с прошедшим временем', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'down', prep: 5, countdown: 600 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  expect(screen.getByRole('button', { name: 'Следующий блок' })).toBeTruthy() // в подготовке — «вперёд»
+  act(() => vi.advanceTimersByTime(5_000 + 240_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Стоп' }))
+  expect(document.querySelector('.donestats')!.textContent).toBe('04:00время')
+})
+
+it('For Time без лимита сам заканчивается на 99:59 — больше табло не вмещает', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'up', prep: 0, cap: 0 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(99 * 60_000))
+  expect(clock()).toBe('99:00')
+  act(() => vi.advanceTimersByTime(60_000))
+  expect(document.querySelector('.donestats')!.textContent).toBe('99:59время')
 })

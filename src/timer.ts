@@ -120,8 +120,7 @@ export class WorkoutTimer {
 
   /** «Назад»: первые 2 секунды блока — на предыдущий, дальше — к началу текущего. */
   back(now: number) {
-    const elapsed = this.duration - this.remaining(now)
-    this.jump(elapsed > 2000 || this.idx === 0 ? this.idx : this.idx - 1, now)
+    this.jump(this.elapsed(now) > 2000 || this.idx === 0 ? this.idx : this.idx - 1, now)
   }
 }
 

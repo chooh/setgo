@@ -39,13 +39,21 @@ export type BlockType = 'prep' | 'work' | 'rest' | 'long'
 export type Block = { t: BlockType; d: number; r: number; c: number; up?: boolean }
 
 /**
- * Длительность секундомера без предела. Конечная, а не Infinity: так таймер, сохранение
- * в localStorage (JSON) и восстановление работают без особых случаев.
+ * Длительность секундомера без предела — 99:59, больше на табло не помещается (5 знаков).
+ * Конечная, а не Infinity: так таймер, сохранение в localStorage (JSON) и восстановление
+ * работают без особых случаев, а забытый секундомер сам закончится.
  */
-export const OPEN = 24 * 60 * 60
+export const OPEN = 99 * 60 + 59
 
 /** Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее». */
 export const isOpen = (b: Block) => b.d === OPEN
+
+/**
+ * Основной блок AMRAP и For Time: его время и есть результат. На табло у него «Стоп»
+ * вместо «вперёд», а случайный свайп или стрелка назад его не обнуляют.
+ */
+export const isResultBlock = (mode: Mode, blocks: Block[], idx: number) =>
+  mode !== 'intervals' && idx === blocks.length - 1
 
 /** Ширина секундомера без предела в полосе блоков — как у десяти минут, иначе подготовка рядом не видна. */
 export const OPEN_PREVIEW = 600

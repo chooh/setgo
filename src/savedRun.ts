@@ -45,6 +45,12 @@ export function loadRun(now: number): Restored | null {
     return null
   }
   const settings = normalizeSettings(saved.settings)
+  // Режим неизвестен (запись более новой версии, испорченная) — блоки построились бы другие,
+  // и снимок таймера к ним не подходит. Запись без режима — старая версия, это интервалы.
+  if (saved.settings.mode !== undefined && saved.settings.mode !== settings.mode) {
+    clearRun()
+    return null
+  }
   const blocks = build(settings)
   const s = saved.timer
   if (!blocks.length || !(s?.idx >= 0 && s.idx < blocks.length) || !Number.isFinite(s.endAt)) {

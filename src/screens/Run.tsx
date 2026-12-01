@@ -3,7 +3,7 @@ import { useT } from '../i18n'
 import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer, resultSeconds } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
-import type { Settings } from '../workout'
+import { isResultBlock, type Settings } from '../workout'
 import { useBlockFill } from './blockFill'
 import { RunBoard } from './RunBoard'
 import type { RunView } from './runView'
@@ -96,17 +96,18 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     sync(Date.now())
   }
 
-  const actions = useRef({ togglePause, next, prev })
+  // Стрелки — как свайпы, а не как кнопки: их тоже легко задеть случайно.
+  const actions = useRef({ togglePause, swipeNext: next, swipePrev: prev })
   useEffect(() => {
-    actions.current = { togglePause, next, prev }
+    actions.current = { togglePause, swipeNext, swipePrev }
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         e.preventDefault()
         actions.current.togglePause()
-      } else if (e.code === 'ArrowRight') actions.current.next()
-      else if (e.code === 'ArrowLeft') actions.current.prev()
+      } else if (e.code === 'ArrowRight') actions.current.swipeNext()
+      else if (e.code === 'ArrowLeft') actions.current.swipePrev()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -126,15 +127,15 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     if (tapToFix && swallowTap.current) swallowTap.current = false
     else togglePause()
   }
-  // Случайный взмах не должен завершать тренировку: в последнем блоке свайп вперёд
-  // ничего не делает, закончить можно кнопкой.
+  // Случайный взмах не должен завершать тренировку: в последнем блоке свайп (и стрелка)
+  // вперёд ничего не делает, закончить можно кнопкой.
   const swipeNext = () => {
     if (timer.idx < timer.blocks.length - 1) next()
   }
-  // У AMRAP и For Time основной блок и есть результат: свайп назад обнулил бы его
+  // Основной блок AMRAP и For Time — результат: свайп (и стрелка) назад обнулил бы его
   // (через 2 секунды «назад» — к началу блока). Начать заново можно кнопкой.
   const swipePrev = () => {
-    if (settings.mode === 'intervals' || timer.idx < timer.blocks.length - 1) prev()
+    if (!isResultBlock(settings.mode, timer.blocks, timer.idx)) prev()
   }
 
   const toggleSound = () => {
