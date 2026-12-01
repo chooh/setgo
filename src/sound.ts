@@ -9,6 +9,12 @@ import { useSyncExternalStore } from 'react'
  * (не 'suspended'), и без явного resume() звук не возвращается до перезапуска.
  * Поэтому будим его при каждом касании и при возврате в приложение.
  *
+ * Но разбудить удаётся не всегда: после ухода в другое приложение контекст бывает
+ * «running» и при этом немым, а resume() у прерванного может не завершиться вовсе.
+ * Распознать немой контекст нельзя, поэтому после фона первый тап заменяет его новым.
+ * Именно тап (click): свайп или прокрутку iOS жестом не считает, и новый контекст
+ * остался бы немым до настоящего тапа.
+ *
  * Режим звука выбирает аудиосессию iOS (navigator.audioSession, iOS 17+):
  * - ambient — сигналы смешиваются с музыкой других приложений (Spotify и т. п.),
  *   но в беззвучном режиме их не слышно;
@@ -18,6 +24,13 @@ import { useSyncExternalStore } from 'react'
 export type SoundMode = 'off' | 'ambient' | 'playback'
 
 let ac: AudioContext | null = null
+/** Приложение уходило в фон — контекст мог онеметь, первый тап заменит его новым. */
+let stale = false
+/**
+ * Контекст, заменивший рабочий и ещё не проснувшийся. Пока он просыпается, статус —
+ * «работает»: иначе мелькнёт подсказка «звук выключен» и тап уйдёт на её починку, а не в паузу.
+ */
+let renewing: AudioContext | null = null
 let mode: SoundMode = 'ambient'
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(l => l())
@@ -51,29 +64,57 @@ export function setSoundMode(m: SoundMode) {
   }
 }
 
-/** Создать/разбудить AudioContext. Надёжно работает только внутри обработчика жеста. */
-export function ensureAudio() {
+function createContext(Ctx: typeof AudioContext) {
+  try {
+    const ctx = new Ctx()
+    ctx.onstatechange = () => {
+      // Проснулся или прервался — дальше статус честный.
+      if (renewing === ctx) renewing = null
+      notify()
+    }
+    return ctx
+  } catch {
+    return null
+  }
+}
+
+/** Забыть контекст: следующий жест создаст новый. */
+function drop(ctx: AudioContext) {
+  if (ac !== ctx) return
+  ac = null
+  if (renewing === ctx) renewing = null
+  void ctx.close().catch(() => {})
+  notify()
+}
+
+/** Заменить контекст новым. Сначала создаём: если не выйдет, останется старый. */
+function renew(Ctx: typeof AudioContext, old: AudioContext) {
+  const ctx = createContext(Ctx)
+  if (!ctx) return
+  stale = false
+  ac = ctx
+  renewing = old.state === 'running' ? ctx : null
+  void old.close().catch(() => {})
+  notify()
+}
+
+/** tap — жест точно засчитан браузером (click): можно заменить онемевший после фона контекст. */
+function wake(tap: boolean) {
   const Ctx = audioCtor()
   if (!Ctx) return
+  if (tap && stale) {
+    if (ac && ac.state !== 'closed') renew(Ctx, ac)
+    else stale = false
+  }
   if (!ac || ac.state === 'closed') {
-    try {
-      ac = new Ctx()
-    } catch {
-      return
-    }
-    ac.onstatechange = notify
+    ac = createContext(Ctx)
+    if (!ac) return
     notify()
   }
   if (ac.state === 'running') return
   const ctx = ac
-  ctx.resume().catch(() => {
-    // Не просыпается — в следующий раз создадим новый.
-    if (ac === ctx) {
-      ac = null
-      void ctx.close().catch(() => {})
-      notify()
-    }
-  })
+  // Не просыпается — в следующий раз создадим новый.
+  ctx.resume().catch(() => drop(ctx))
   // Старый приём для iOS: проиграть пустой буфер прямо в жесте — это «отпирает» вывод звука.
   try {
     const src = ctx.createBufferSource()
@@ -85,9 +126,14 @@ export function ensureAudio() {
   }
 }
 
+/** Создать/разбудить AudioContext. Надёжно работает только внутри обработчика тапа (click). */
+export function ensureAudio() {
+  wake(true)
+}
+
 function audioStatus(): AudioStatus {
   if (!audioCtor()) return 'unsupported'
-  return ac?.state === 'running' ? 'running' : 'locked'
+  return ac && (ac.state === 'running' || ac === renewing) ? 'running' : 'locked'
 }
 
 export function useAudioStatus(): AudioStatus {
@@ -98,12 +144,14 @@ export function useAudioStatus(): AudioStatus {
 }
 
 // Любое касание — шанс разбудить звук; touchend и click iOS считает жестом.
-for (const type of ['touchend', 'click'] as const) {
-  document.addEventListener(type, ensureAudio, { capture: true, passive: true })
-}
+// Но заменяет контекст только click: touchend бывает и в конце свайпа.
+document.addEventListener('touchend', () => wake(false), { capture: true, passive: true })
+document.addEventListener('click', () => wake(true), { capture: true, passive: true })
 // После возврата в приложение Safari иногда разрешает resume() и без жеста — пробуем.
+// А на первом тапе всё равно заменим контекст: он мог остаться «running», но немым.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && ac && ac.state !== 'running') void ac.resume().catch(() => {})
+  if (document.visibilityState === 'hidden') stale = true
+  else if (ac && ac.state !== 'running') void ac.resume().catch(() => {})
 })
 
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {

@@ -1,17 +1,21 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+type Resume = 'run' | 'hang' | 'reject'
 
 class FakeContext {
   static instances: FakeContext[] = []
+  /** Как ответит resume() у следующих созданных контекстов. */
+  static nextResume: Resume = 'run'
+  static failCreate = false
   state = 'suspended'
   sampleRate = 48000
   onstatechange: (() => void) | null = null
-  resume = vi.fn(() => {
-    this.state = 'running'
-    return Promise.resolve()
-  })
+  resume = vi.fn(() => resumeAs(this, FakeContext.nextResume))
   close = vi.fn(() => Promise.resolve())
   constructor() {
+    if (FakeContext.failCreate) throw new Error('NotSupportedError')
     FakeContext.instances.push(this)
   }
   createBuffer() {
@@ -22,14 +26,57 @@ class FakeContext {
   }
 }
 
+function resumeAs(ctx: FakeContext, r: Resume) {
+  if (r === 'hang') return new Promise<void>(() => {}) // iOS: прерванный может не ответить
+  if (r === 'reject') return Promise.reject(new Error('InvalidStateError'))
+  ctx.state = 'running'
+  ctx.onstatechange?.()
+  return Promise.resolve()
+}
+
+// Модуль при импорте вешает обработчики на document; vi.resetModules() их не снимает —
+// снимаем сами, иначе касания в одном тесте будят копии модуля из прошлых.
+const added: [string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = []
+
 beforeEach(() => {
   vi.resetModules()
   FakeContext.instances = []
+  FakeContext.nextResume = 'run'
+  FakeContext.failCreate = false
   vi.stubGlobal('AudioContext', FakeContext)
+  const add = document.addEventListener.bind(document)
+  vi.spyOn(document, 'addEventListener').mockImplementation((type, l, o) => {
+    added.push([type, l, o])
+    add(type, l, o)
+  })
 })
 
+afterEach(() => {
+  for (const [type, l, o] of added.splice(0)) document.removeEventListener(type, l, o)
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+const tap = () => document.body.dispatchEvent(new Event('click', { bubbles: true }))
+const touch = () => document.body.dispatchEvent(new Event('touchend', { bubbles: true }))
+
+/** Приложение ушло в фон и вернулось. */
+function background() {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  document.dispatchEvent(new Event('visibilitychange'))
+  visibility.mockReturnValue('visible')
+  document.dispatchEvent(new Event('visibilitychange'))
+  visibility.mockRestore()
+}
+
+async function load() {
+  const sound = await import('./sound')
+  const status = renderHook(() => sound.useAudioStatus())
+  return { ...sound, status: () => status.result.current }
+}
+
 it('будит звук, прерванный системой (в Safari — состояние interrupted)', async () => {
-  const { ensureAudio } = await import('./sound')
+  const { ensureAudio } = await load()
   ensureAudio()
   const ctx = FakeContext.instances[0]!
   expect(ctx.resume).toHaveBeenCalledOnce()
@@ -41,18 +88,118 @@ it('будит звук, прерванный системой (в Safari — с
 })
 
 it('любое касание будит звук', async () => {
-  await import('./sound')
-  document.body.dispatchEvent(new Event('touchend', { bubbles: true }))
+  await load()
+  touch()
   expect(FakeContext.instances).toHaveLength(1)
   expect(FakeContext.instances[0]!.resume).toHaveBeenCalledOnce()
 })
 
 it('закрытый контекст пересоздаётся', async () => {
-  const { ensureAudio } = await import('./sound')
+  const { ensureAudio } = await load()
   ensureAudio()
   FakeContext.instances[0]!.state = 'closed'
   ensureAudio()
   expect(FakeContext.instances).toHaveLength(2)
+})
+
+it('касание не пересоздаёт рабочий контекст', async () => {
+  await load()
+  tap()
+  touch()
+  tap()
+  expect(FakeContext.instances).toHaveLength(1)
+  expect(FakeContext.instances[0]!.close).not.toHaveBeenCalled()
+})
+
+it('после ухода в фон тап заменяет контекст, даже «running», а свайп — нет', async () => {
+  await load()
+  tap()
+  const old = FakeContext.instances[0]!
+  expect(old.state).toBe('running')
+
+  background()
+  touch() // конец свайпа: iOS не считает его жестом
+  expect(old.close).not.toHaveBeenCalled()
+  expect(FakeContext.instances).toHaveLength(1)
+
+  tap()
+  expect(old.close).toHaveBeenCalledOnce()
+  expect(FakeContext.instances).toHaveLength(2)
+
+  tap()
+  expect(FakeContext.instances).toHaveLength(2)
+})
+
+it('пока новый контекст просыпается, статус — «работает»', async () => {
+  const { status } = await load()
+  act(tap)
+  expect(status()).toBe('running')
+
+  background()
+  FakeContext.nextResume = 'hang'
+  act(tap)
+  expect(FakeContext.instances).toHaveLength(2)
+  expect(FakeContext.instances[1]!.state).toBe('suspended')
+  expect(status()).toBe('running')
+})
+
+it('проснувшийся новый контекст снова может показать «звук выключен»', async () => {
+  const { status } = await load()
+  act(tap)
+  background()
+  act(tap)
+  const fresh = FakeContext.instances[1]!
+  expect(fresh.state).toBe('running')
+
+  act(() => {
+    fresh.state = 'interrupted' // звонок
+    fresh.onstatechange?.()
+  })
+  expect(status()).toBe('locked')
+})
+
+it('если новый контекст не проснулся — статус «звук выключен», следующий тап создаёт ещё один', async () => {
+  const { status } = await load()
+  tap()
+  background()
+  FakeContext.nextResume = 'reject'
+  await act(async () => tap())
+  expect(status()).toBe('locked')
+
+  FakeContext.nextResume = 'run'
+  act(tap)
+  expect(FakeContext.instances).toHaveLength(3)
+  expect(status()).toBe('running')
+})
+
+it('если новый контекст не создаётся, остаётся старый', async () => {
+  const { status } = await load()
+  act(tap)
+  const old = FakeContext.instances[0]!
+  background()
+  FakeContext.failCreate = true
+  act(tap)
+  expect(old.close).not.toHaveBeenCalled()
+  expect(status()).toBe('running')
+
+  // Замену пробуем снова на следующем тапе.
+  FakeContext.failCreate = false
+  tap()
+  expect(old.close).toHaveBeenCalledOnce()
+  expect(FakeContext.instances).toHaveLength(2)
+})
+
+it('прерванный контекст не закрывается, пока ждёт конца прерывания (звонок, Siri)', async () => {
+  vi.useFakeTimers()
+  const { ensureAudio } = await load()
+  ensureAudio()
+  const ctx = FakeContext.instances[0]!
+  ctx.state = 'interrupted'
+  ctx.resume.mockImplementation(() => new Promise<void>(() => {}))
+  ensureAudio()
+  vi.advanceTimersByTime(60_000)
+  expect(ctx.close).not.toHaveBeenCalled()
+  expect(FakeContext.instances).toHaveLength(1)
 })
 
 it('режим звука выбирает аудиосессию iOS', async () => {
