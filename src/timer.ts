@@ -1,4 +1,4 @@
-import type { Block } from './workout'
+import type { Block, Mode } from './workout'
 
 export type TickResult = { finished: boolean; changed: boolean }
 
@@ -63,6 +63,11 @@ export class WorkoutTimer {
     return this.paused ? this.pausedRem : this.endAt - now
   }
 
+  /** Сколько прошло в текущем блоке, мс. */
+  elapsed(now: number): number {
+    return this.duration - this.remaining(now)
+  }
+
   /** Остаток всей тренировки, с (округлён вверх по текущему блоку). */
   totalRemaining(now: number): number {
     return Math.ceil(this.remaining(now) / 1000) + this.suffix[this.idx + 1]!
@@ -118,4 +123,17 @@ export class WorkoutTimer {
     const elapsed = this.duration - this.remaining(now)
     this.jump(elapsed > 2000 || this.idx === 0 ? this.idx : this.idx - 1, now)
   }
+}
+
+/**
+ * Время в итоге, с. У интервалов — вся тренировка по плану. У секундомера и таймера —
+ * сколько шёл основной (последний) блок: его можно остановить раньше кнопкой.
+ */
+export function resultSeconds(timer: WorkoutTimer, mode: Mode, now: number): number {
+  if (mode === 'intervals') return timer.total
+  const last = timer.blocks.length - 1
+  const d = timer.blocks[last]!.d
+  // Время вышло само, в том числе пока приложение было закрыто: advance() не двигает idx.
+  if (timer.idx < last) return d
+  return Math.min(d, Math.floor(timer.elapsed(now) / 1000))
 }

@@ -1,5 +1,5 @@
-import { WorkoutTimer, type TimerState } from './timer'
-import { build, type Settings } from './workout'
+import { WorkoutTimer, resultSeconds, type TimerState } from './timer'
+import { build, normalizeSettings, type Settings } from './workout'
 
 /**
  * iOS выгружает установленное приложение, пока экран заблокирован, и при разблокировке
@@ -44,7 +44,8 @@ export function loadRun(now: number): Restored | null {
   } catch {
     return null
   }
-  const blocks = build(saved.settings)
+  const settings = normalizeSettings(saved.settings)
+  const blocks = build(settings)
   const s = saved.timer
   if (!blocks.length || !(s?.idx >= 0 && s.idx < blocks.length) || !Number.isFinite(s.endAt)) {
     clearRun()
@@ -52,13 +53,13 @@ export function loadRun(now: number): Restored | null {
   }
   const timer = WorkoutTimer.restore(blocks, s)
   if (timer.paused) {
-    if (now - saved.savedAt <= KEEP_PAUSED_FOR) return { name: 'run', settings: saved.settings, timer }
+    if (now - saved.savedAt <= KEEP_PAUSED_FOR) return { name: 'run', settings, timer }
   } else {
     const finishAt = timer.finishAt
-    if (!timer.advance(now).finished) return { name: 'run', settings: saved.settings, timer }
+    if (!timer.advance(now).finished) return { name: 'run', settings, timer }
     if (now - finishAt <= SHOW_DONE_FOR) {
       clearRun()
-      return { name: 'done', settings: saved.settings, total: timer.total }
+      return { name: 'done', settings, total: resultSeconds(timer, settings.mode, now) }
     }
   }
   clearRun()

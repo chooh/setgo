@@ -14,14 +14,18 @@ export function Done({ settings, total, onAgain, onBack }: Props) {
           <strong>{fmt(total)}</strong>
           <span>{t.time}</span>
         </div>
-        <div>
-          <strong>{settings.rounds * settings.cycles}</strong>
-          <span>{t.rounds}</span>
-        </div>
-        <div>
-          <strong>{settings.cycles}</strong>
-          <span>{t.cycles}</span>
-        </div>
+        {settings.mode === 'intervals' && (
+          <>
+            <div>
+              <strong>{settings.rounds * settings.cycles}</strong>
+              <span>{t.rounds}</span>
+            </div>
+            <div>
+              <strong>{settings.cycles}</strong>
+              <span>{t.cycles}</span>
+            </div>
+          </>
+        )}
       </div>
       <div className="btns">
         <button className="start" onClick={onAgain}>

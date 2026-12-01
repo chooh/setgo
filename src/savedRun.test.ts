@@ -2,9 +2,9 @@
 import { beforeEach, expect, it } from 'vitest'
 import { loadRun, saveRun } from './savedRun'
 import { WorkoutTimer } from './timer'
-import { build, type Settings } from './workout'
+import { DEFAULTS, build, type Settings } from './workout'
 
-const settings: Settings = { prep: 10, work: 20, rest: 10, rounds: 2, cycles: 1, cycleRest: 0 } // 60 с
+const settings: Settings = { ...DEFAULTS, prep: 10, work: 20, rest: 10, rounds: 2, cycles: 1, cycleRest: 0 } // 60 с
 const started = (at: number) => {
   const t = new WorkoutTimer(build(settings))
   t.start(at)
@@ -31,6 +31,19 @@ it('закончившаяся недавно — итог, давно — на�
 
   saveRun(settings, started(0))
   expect(loadRun(60_000 + 31 * 60_000)).toBeNull()
+})
+
+it('запись старой версии, без режима, — интервалы', () => {
+  const t = started(0)
+  const { mode: _, cap: __, countdown: ___, ...old } = settings
+  localStorage.setItem('setgo-run', JSON.stringify({ settings: old, timer: t.snapshot(), savedAt: 0 }))
+  expect(loadRun(15_000)).toMatchObject({ name: 'run', settings: { mode: 'intervals' } })
+})
+
+it('неизвестный режим в записи — интервалы', () => {
+  const t = started(0)
+  localStorage.setItem('setgo-run', JSON.stringify({ settings: { ...settings, mode: 'whatever' }, timer: t.snapshot(), savedAt: 0 }))
+  expect(loadRun(15_000)).toMatchObject({ name: 'run', settings: { mode: 'intervals' } })
 })
 
 it('испорченная запись игнорируется', () => {

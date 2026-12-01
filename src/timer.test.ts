@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { WorkoutTimer } from './timer'
-import { build } from './workout'
+import { WorkoutTimer, resultSeconds } from './timer'
+import { DEFAULTS, OPEN, build } from './workout'
 
-const blocks = build({ prep: 10, work: 20, rest: 10, rounds: 2, cycles: 1, cycleRest: 0 }) // prep, work, rest, work
+const blocks = build({ ...DEFAULTS, prep: 10, work: 20, rest: 10, rounds: 2, cycles: 1, cycleRest: 0 }) // prep, work, rest, work
 
 describe('WorkoutTimer', () => {
   it('переходит между блоками и завершается', () => {
@@ -65,5 +65,28 @@ describe('WorkoutTimer', () => {
     const p = WorkoutTimer.restore(blocks, t.snapshot())
     expect(p.paused).toBe(true)
     expect(p.remaining(999_999)).toBe(15_000)
+  })
+})
+
+describe('resultSeconds', () => {
+  it('интервалы — вся тренировка по плану', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    expect(resultSeconds(t, 'intervals', 5_000)).toBe(60)
+  })
+
+  it('секундомер — сколько прошло в основном блоке, без подготовки', () => {
+    const t = new WorkoutTimer(build({ ...DEFAULTS, mode: 'up', prep: 10, cap: 0 }))
+    t.start(0)
+    t.advance(10_000)
+    expect(t.current.d).toBe(OPEN)
+    expect(resultSeconds(t, 'up', 10_000 + 83_400)).toBe(83)
+  })
+
+  it('время вышло само — весь основной блок', () => {
+    const t = new WorkoutTimer(build({ ...DEFAULTS, mode: 'down', prep: 10, countdown: 30 }))
+    t.start(0)
+    expect(t.advance(100_000).finished).toBe(true)
+    expect(resultSeconds(t, 'down', 100_000)).toBe(30)
   })
 })

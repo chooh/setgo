@@ -9,7 +9,7 @@ import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
 import { useAppUpdate } from './update'
 import { keepScreenOn } from './wakeLock'
-import { DEFAULTS, build, type Settings } from './workout'
+import { DEFAULTS, build, normalizeSettings, type Settings } from './workout'
 
 /** У тренировки и итога свои settings: те, с которыми тренировка запущена. */
 type Screen =
@@ -17,7 +17,7 @@ type Screen =
   | { name: 'run'; settings: Settings; timer: WorkoutTimer; id: number }
   | { name: 'done'; settings: Settings; total: number }
 
-const parseSettings = (raw: string): Settings => ({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) })
+const parseSettings = (raw: string): Settings => normalizeSettings(JSON.parse(raw) as Partial<Settings>)
 const parseSoundMode = (raw: string): SoundMode => (raw === 'off' || raw === 'playback' ? raw : 'ambient')
 
 export function App() {

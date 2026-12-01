@@ -8,8 +8,10 @@ import {
   COLORS,
   FIELDS,
   PRESETS,
+  OPEN_PREVIEW,
   build,
   fmt,
+  isOpen,
   matchesPreset,
   stepped,
   totalSeconds,
@@ -31,6 +33,11 @@ type Props = {
 export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }: Props) {
   const t = useT()
   const blocks = build(settings)
+  // Выбранный пресет может оказаться за краем прокрутки (For Time в конце) — показываем его.
+  const presets = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    presets.current?.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [])
   /** Шаг поля; false — упёрлись в предел, значение не изменилось. */
   const change = (f: Field, dir: 1 | -1) => {
     if (stepped(f, settings[f.k], dir) === settings[f.k]) return false
@@ -58,7 +65,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
       </div>
       <p className="tagline">Ready. SetGo.</p>
 
-      <div className="presets">
+      <div className="presets" ref={presets}>
         {PRESETS.map(p => (
           <button
             key={p.id}
@@ -73,7 +80,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
       <Preview blocks={blocks} />
 
       <div className="fields">
-        {FIELDS.map(f => (
+        {FIELDS[settings.mode].map(f => (
           <FieldRow
             key={f.k}
             field={f}
@@ -84,10 +91,12 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
         ))}
       </div>
 
-      <div className="summary">
-        <span>{t.blocksTotal(blocks.length)}</span>
-        <strong>{fmt(totalSeconds(blocks))}</strong>
-      </div>
+      {settings.mode === 'intervals' && (
+        <div className="summary">
+          <span>{t.blocksTotal(blocks.length)}</span>
+          <strong>{fmt(totalSeconds(blocks))}</strong>
+        </div>
+      )}
       <div className="sound">
         <span className="flabel" id="sound-label">
           {t.sound}
@@ -109,6 +118,7 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
  * Полоса блоков тренировки. Блоки плавно растут и сжимаются при изменении настроек:
  * новые вырастают из нуля (@starting-style в styles.css), лишние сначала сжимаются,
  * а потом удаляются. Когда блоков много (dense), без анимации.
+ * Секундомер без предела — шириной OPEN_PREVIEW.
  */
 function Preview({ blocks }: { blocks: Block[] }) {
   const [shown, setShown] = useState(blocks)
@@ -133,7 +143,7 @@ function Preview({ blocks }: { blocks: Block[] }) {
       style={{ gap: dense ? 0 : blocks.length > 40 ? 1 : 2 }}
     >
       {shown.map((b, i) => (
-        <span key={i} style={{ '--g': i < blocks.length ? b.d : 0, background: COLORS[b.t] } as CSSProperties} />
+        <span key={i} style={{ '--g': i < blocks.length ? (isOpen(b) ? OPEN_PREVIEW : b.d) : 0, background: COLORS[b.t] } as CSSProperties} />
       ))}
     </div>
   )
@@ -181,7 +191,7 @@ function FieldRow({
       <StepButton label={t.less(t.fields[f.k])} onStep={() => step(-1)}>
         −
       </StepButton>
-      <Roll value={value} text={f.type === 'time' ? fmt(value) : String(value)} />
+      <Roll value={value} text={f.zeroIsOpen && !value ? '∞' : f.type === 'time' ? fmt(value) : String(value)} />
       <StepButton label={t.more(t.fields[f.k])} onStep={() => step(1)}>
         +
       </StepButton>

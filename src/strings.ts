@@ -1,7 +1,7 @@
 import type { SoundMode } from './sound'
-import type { BlockType, PresetId, Settings } from './workout'
+import type { BlockType, NumKey, PresetId } from './workout'
 
-type Mode = { label: string; note: string }
+type SoundModeText = { label: string; note: string }
 
 export type Dict = {
   title: string
@@ -9,14 +9,14 @@ export type Dict = {
   updateAvailable: string
   update: string
   presets: Record<PresetId, string>
-  fields: Record<keyof Settings, string>
+  fields: Record<NumKey, string>
   less: (field: string) => string
   more: (field: string) => string
   blocksTotal: (n: number) => string
   sound: string
-  soundModes: Record<SoundMode, Mode>
+  soundModes: Record<SoundMode, SoundModeText>
   /** Единственный режим со звуком там, где нет аудиосессии (Android, десктоп). */
-  soundMedia: Mode
+  soundMedia: SoundModeText
   start: string
   installBanner: string
   install: string
@@ -40,6 +40,8 @@ export type Dict = {
   blocks: Record<BlockType, string>
   prev: string
   next: string
+  /** Секундомер: остановить и перейти к итогу. */
+  stop: string
   pause: string
   resume: string
   roundOf: (r: number, n: number) => string
@@ -63,7 +65,7 @@ const ru: Dict = {
   setup: 'Настройка тренировки',
   updateAvailable: 'Доступна новая версия',
   update: 'Обновить',
-  presets: { tabata: 'Табата', hiit: 'HIIT', boxing: 'Бокс', emom: 'EMOM' },
+  presets: { tabata: 'Табата', hiit: 'HIIT', boxing: 'Бокс', emom: 'EMOM', amrap: 'AMRAP', fortime: 'На время' },
   fields: {
     prep: 'Подготовка',
     work: 'Работа',
@@ -71,6 +73,8 @@ const ru: Dict = {
     rounds: 'Раунды',
     cycles: 'Циклы',
     cycleRest: 'Отдых между циклами',
+    cap: 'Лимит',
+    countdown: 'Время',
   },
   less: f => `Меньше: ${f}`,
   more: f => `Больше: ${f}`,
@@ -104,6 +108,7 @@ const ru: Dict = {
   blocks: { prep: 'Подготовка', work: 'Работа', rest: 'Отдых', long: 'Длинный отдых' },
   prev: 'Предыдущий блок',
   next: 'Следующий блок',
+  stop: 'Стоп',
   pause: 'Пауза',
   resume: 'Продолжить',
   roundOf: (r, n) => `Раунд ${r} из ${n}`,
@@ -127,7 +132,7 @@ const en: Dict = {
   setup: 'Workout setup',
   updateAvailable: 'New version available',
   update: 'Update',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxing', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxing', emom: 'EMOM', amrap: 'AMRAP', fortime: 'For Time' },
   fields: {
     prep: 'Prepare',
     work: 'Work',
@@ -135,6 +140,8 @@ const en: Dict = {
     rounds: 'Rounds',
     cycles: 'Cycles',
     cycleRest: 'Rest between cycles',
+    cap: 'Time cap',
+    countdown: 'Time',
   },
   less: f => `Decrease: ${f}`,
   more: f => `Increase: ${f}`,
@@ -168,6 +175,7 @@ const en: Dict = {
   blocks: { prep: 'Prepare', work: 'Work', rest: 'Rest', long: 'Long rest' },
   prev: 'Previous block',
   next: 'Next block',
+  stop: 'Stop',
   pause: 'Pause',
   resume: 'Resume',
   roundOf: (r, n) => `Round ${r} of ${n}`,
@@ -191,7 +199,7 @@ const ro: Dict = {
   setup: 'Configurarea antrenamentului',
   updateAvailable: 'Este disponibilă o versiune nouă',
   update: 'Actualizează',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Box', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Box', emom: 'EMOM', amrap: 'AMRAP', fortime: 'Contratimp' },
   fields: {
     prep: 'Pregătire',
     work: 'Lucru',
@@ -199,6 +207,8 @@ const ro: Dict = {
     rounds: 'Runde',
     cycles: 'Cicluri',
     cycleRest: 'Pauză între cicluri',
+    cap: 'Limită',
+    countdown: 'Durată',
   },
   less: f => `Mai puțin: ${f}`,
   more: f => `Mai mult: ${f}`,
@@ -232,6 +242,7 @@ const ro: Dict = {
   blocks: { prep: 'Pregătire', work: 'Lucru', rest: 'Pauză', long: 'Pauză lungă' },
   prev: 'Blocul anterior',
   next: 'Blocul următor',
+  stop: 'Stop',
   pause: 'Pauză',
   resume: 'Continuă',
   roundOf: (r, n) => `Runda ${r} din ${n}`,
@@ -255,7 +266,7 @@ const de: Dict = {
   setup: 'Trainingseinstellungen',
   updateAvailable: 'Neue Version verfügbar',
   update: 'Aktualisieren',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxen', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxen', emom: 'EMOM', amrap: 'AMRAP', fortime: 'Auf Zeit' },
   fields: {
     prep: 'Vorbereitung',
     work: 'Arbeit',
@@ -263,6 +274,8 @@ const de: Dict = {
     rounds: 'Runden',
     cycles: 'Zyklen',
     cycleRest: 'Pause zwischen Zyklen',
+    cap: 'Zeitlimit',
+    countdown: 'Zeit',
   },
   less: f => `Weniger: ${f}`,
   more: f => `Mehr: ${f}`,
@@ -296,6 +309,7 @@ const de: Dict = {
   blocks: { prep: 'Vorbereitung', work: 'Arbeit', rest: 'Pause', long: 'Lange Pause' },
   prev: 'Vorheriger Block',
   next: 'Nächster Block',
+  stop: 'Stopp',
   pause: 'Pause',
   resume: 'Fortsetzen',
   roundOf: (r, n) => `Runde ${r} von ${n}`,
@@ -319,7 +333,7 @@ const es: Dict = {
   setup: 'Configuración del entrenamiento',
   updateAvailable: 'Nueva versión disponible',
   update: 'Actualizar',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxeo', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxeo', emom: 'EMOM', amrap: 'AMRAP', fortime: 'Por tiempo' },
   fields: {
     prep: 'Preparación',
     work: 'Trabajo',
@@ -327,6 +341,8 @@ const es: Dict = {
     rounds: 'Rondas',
     cycles: 'Ciclos',
     cycleRest: 'Descanso entre ciclos',
+    cap: 'Límite',
+    countdown: 'Tiempo',
   },
   less: f => `Menos: ${f}`,
   more: f => `Más: ${f}`,
@@ -360,6 +376,7 @@ const es: Dict = {
   blocks: { prep: 'Preparación', work: 'Trabajo', rest: 'Descanso', long: 'Descanso largo' },
   prev: 'Bloque anterior',
   next: 'Bloque siguiente',
+  stop: 'Detener',
   pause: 'Pausa',
   resume: 'Continuar',
   roundOf: (r, n) => `Ronda ${r} de ${n}`,
@@ -384,7 +401,7 @@ const fr: Dict = {
   setup: 'Réglage de l’entraînement',
   updateAvailable: 'Nouvelle version disponible',
   update: 'Mettre à jour',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxe', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxe', emom: 'EMOM', amrap: 'AMRAP', fortime: 'Au chrono' },
   fields: {
     prep: 'Préparation',
     work: 'Effort',
@@ -392,6 +409,8 @@ const fr: Dict = {
     rounds: 'Tours',
     cycles: 'Cycles',
     cycleRest: 'Repos entre cycles',
+    cap: 'Limite',
+    countdown: 'Durée',
   },
   less: f => `Moins : ${f}`,
   more: f => `Plus : ${f}`,
@@ -425,6 +444,7 @@ const fr: Dict = {
   blocks: { prep: 'Préparation', work: 'Effort', rest: 'Repos', long: 'Repos long' },
   prev: 'Bloc précédent',
   next: 'Bloc suivant',
+  stop: 'Arrêter',
   pause: 'Pause',
   resume: 'Reprendre',
   roundOf: (r, n) => `Tour ${r} sur ${n}`,
@@ -448,7 +468,7 @@ const it: Dict = {
   setup: 'Impostazione allenamento',
   updateAvailable: 'Nuova versione disponibile',
   update: 'Aggiorna',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxe', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boxe', emom: 'EMOM', amrap: 'AMRAP', fortime: 'A tempo' },
   fields: {
     prep: 'Preparazione',
     work: 'Lavoro',
@@ -456,6 +476,8 @@ const it: Dict = {
     rounds: 'Round',
     cycles: 'Cicli',
     cycleRest: 'Recupero tra i cicli',
+    cap: 'Limite',
+    countdown: 'Durata',
   },
   less: f => `Meno: ${f}`,
   more: f => `Più: ${f}`,
@@ -489,6 +511,7 @@ const it: Dict = {
   blocks: { prep: 'Preparazione', work: 'Lavoro', rest: 'Recupero', long: 'Recupero lungo' },
   prev: 'Blocco precedente',
   next: 'Blocco successivo',
+  stop: 'Ferma',
   pause: 'Pausa',
   resume: 'Riprendi',
   roundOf: (r, n) => `Round ${r} di ${n}`,
@@ -512,7 +535,7 @@ const pl: Dict = {
   setup: 'Ustawienia treningu',
   updateAvailable: 'Dostępna nowa wersja',
   update: 'Aktualizuj',
-  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boks', emom: 'EMOM' },
+  presets: { tabata: 'Tabata', hiit: 'HIIT', boxing: 'Boks', emom: 'EMOM', amrap: 'AMRAP', fortime: 'Na czas' },
   fields: {
     prep: 'Przygotowanie',
     work: 'Praca',
@@ -520,6 +543,8 @@ const pl: Dict = {
     rounds: 'Rundy',
     cycles: 'Cykle',
     cycleRest: 'Odpoczynek między cyklami',
+    cap: 'Limit',
+    countdown: 'Czas',
   },
   less: f => `Mniej: ${f}`,
   more: f => `Więcej: ${f}`,
@@ -553,6 +578,7 @@ const pl: Dict = {
   blocks: { prep: 'Przygotowanie', work: 'Praca', rest: 'Odpoczynek', long: 'Długi odpoczynek' },
   prev: 'Poprzedni blok',
   next: 'Następny blok',
+  stop: 'Zatrzymaj',
   pause: 'Pauza',
   resume: 'Wznów',
   roundOf: (r, n) => `Runda ${r} z ${n}`,
@@ -576,7 +602,7 @@ const uk: Dict = {
   setup: 'Налаштування тренування',
   updateAvailable: 'Доступна нова версія',
   update: 'Оновити',
-  presets: { tabata: 'Табата', hiit: 'HIIT', boxing: 'Бокс', emom: 'EMOM' },
+  presets: { tabata: 'Табата', hiit: 'HIIT', boxing: 'Бокс', emom: 'EMOM', amrap: 'AMRAP', fortime: 'На час' },
   fields: {
     prep: 'Підготовка',
     work: 'Робота',
@@ -584,6 +610,8 @@ const uk: Dict = {
     rounds: 'Раунди',
     cycles: 'Цикли',
     cycleRest: 'Відпочинок між циклами',
+    cap: 'Ліміт',
+    countdown: 'Час',
   },
   less: f => `Менше: ${f}`,
   more: f => `Більше: ${f}`,
@@ -617,6 +645,7 @@ const uk: Dict = {
   blocks: { prep: 'Підготовка', work: 'Робота', rest: 'Відпочинок', long: 'Довгий відпочинок' },
   prev: 'Попередній блок',
   next: 'Наступний блок',
+  stop: 'Стоп',
   pause: 'Пауза',
   resume: 'Продовжити',
   roundOf: (r, n) => `Раунд ${r} з ${n}`,

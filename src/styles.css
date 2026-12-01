@@ -300,13 +300,22 @@ button:focus-visible {
   margin: 0 0 18px;
   font-size: 15px;
 }
+/* Пресеты — одна строка с прокруткой до краёв экрана: настройки ниже не съезжают. */
 .presets {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px 14px;
+  padding: 0 16px;
+  scroll-padding: 0 16px;
+}
+.presets::-webkit-scrollbar {
+  display: none;
 }
 .chip {
+  flex: none;
+  white-space: nowrap;
   padding: 9px 16px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -335,8 +344,8 @@ button:focus-visible {
 .field {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 8px 10px 12px;
+  gap: 8px;
+  padding: 10px 6px 10px 10px;
   border-radius: 14px;
   transition:
     background-color 0.45s,
@@ -385,11 +394,20 @@ button:focus-visible {
   font-weight: 700;
   font-size: 16px;
 }
+/* Длинное слово («Przygotowanie») переносится, а не отнимает ширину у кнопок ±. */
+.field .flabel {
+  min-width: 0;
+  /* Safari до 17 понимает только с префиксом. */
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
 .field output {
   font-family: var(--display);
   font-weight: 600;
   font-size: 26px;
-  min-width: 76px;
+  /* Ровно под «60:00»: остальное место — подписи. */
+  min-width: 64px;
   height: 40px;
   line-height: 40px;
   overflow: hidden;
@@ -419,6 +437,7 @@ button:focus-visible {
   }
 }
 .step {
+  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -943,6 +962,10 @@ button:focus-visible {
 .land[data-t='rest'] .lfill {
   background: rgba(0, 0, 0, 0.2);
 }
+/* Секундомер без предела: заполнять нечего. */
+.lfill.off {
+  visibility: hidden;
+}
 
 .lbar {
   position: relative;
@@ -1000,6 +1023,11 @@ button:focus-visible {
   overflow: hidden;
   padding: 0 3cqh;
   font-size: min(11cqh, 4.4cqw);
+}
+
+/* Секундомер и таймер: без раунда и цикла. */
+.lbar.solo {
+  grid-template-columns: auto 1fr;
 }
 
 /* «Осталось» внизу — только в портретной ориентации (в альбомной он в шапке). */
@@ -1093,6 +1121,15 @@ button:focus-visible {
   .lremain .clock {
     color: #fff;
     font-weight: 700;
+  }
+  .lbar.solo {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: 'up next' 'remain remain';
+  }
+  /* Секундомер без предела: и «Осталось» нет. */
+  .lbar.solo:not(:has(.lremain)) {
+    grid-template-areas: 'up next';
+    grid-template-rows: 12cqh;
   }
 }
 

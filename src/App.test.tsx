@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from './App'
 
@@ -106,6 +106,67 @@ it('блок ровно в минуту — сразу только секунд
   expect(clock()).toBe('60')
 })
 
+it('For Time: считает вверх, «Стоп» — итог с прошедшим временем', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'На время' }))
+  expect(screen.getByRole('button', { name: 'На время' }).classList.contains('on')).toBe(true)
+  expect(screen.queryByText('Раунды')).toBeNull()
+  expect(document.querySelector('.fields')!.textContent).toContain('∞')
+  expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ mode: 'up' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  expect(block()).toBe('Подготовка')
+  expect(document.querySelector('.lnext')!.textContent).toBe('Работа')
+  act(() => vi.advanceTimersByTime(10_100))
+  expect(block()).toBe('Работа')
+  expect(clock()).toBe('00:00')
+  expect(document.querySelector('.linfo')).toBeNull()
+  expect(document.querySelector('.lstat')).toBeNull()
+
+  act(() => vi.advanceTimersByTime(75_000))
+  expect(clock()).toBe('01:15')
+  fireEvent.click(screen.getByRole('button', { name: 'Стоп' }))
+  expect(screen.getByText('Готово!')).toBeTruthy()
+  expect(document.querySelector('.donestats')!.textContent).toBe('01:15время')
+})
+
+it('For Time с лимитом сам останавливается на пределе', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'up', prep: 0, cap: 30 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(12_100))
+  expect(clock()).toBe('12') // до минуты — только секунды
+  expect(document.querySelector('.linfo')!.textContent).toBe('Осталось00:18')
+  act(() => vi.advanceTimersByTime(20_000))
+  expect(document.querySelector('.donestats')!.textContent).toBe('00:30время')
+})
+
+it('AMRAP: обратный отсчёт без раундов и циклов', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'AMRAP' }))
+  expect(document.querySelector('.fields')!.textContent).toContain('10:00')
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(10_100))
+  expect(block()).toBe('Работа')
+  expect(clock()).toBe('10:00')
+  expect(document.querySelector('.lstat')).toBeNull()
+  act(() => vi.advanceTimersByTime(600_000))
+  expect(document.querySelector('.donestats')!.textContent).toBe('10:00время')
+})
+
+it('AMRAP помнит своё время, интервальный пресет возвращает интервалы', () => {
+  render(<App />)
+  const amrap = screen.getByRole('button', { name: 'AMRAP' })
+  fireEvent.click(amrap)
+  fireEvent.click(screen.getByRole('button', { name: 'Больше: Время' }))
+  expect(amrap.classList.contains('on')).toBe(true) // горит и с изменённым временем
+  fireEvent.click(screen.getByRole('button', { name: 'Табата' }))
+  expect(amrap.classList.contains('on')).toBe(false)
+  expect(screen.getByText('Раунды')).toBeTruthy()
+  fireEvent.click(amrap)
+  expect(document.querySelector('.fields')!.textContent).toContain('10:15')
+})
+
 it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {
   // Аудиосессия есть только в Safari 17+: с ней три режима.
   Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true })
@@ -121,7 +182,8 @@ it('режим звука: по умолчанию фоновые, выбор с
 it('режим звука без аудиосессии: только «без звука» и «со звуком»', () => {
   localStorage.setItem('setgo-sound', 'playback')
   render(<App />)
-  expect(screen.getAllByRole('radio').map(r => r.textContent)).toEqual(['Без звука', 'Со звуком'])
+  const sound = within(screen.getByRole('radiogroup', { name: 'Звук' }))
+  expect(sound.getAllByRole('radio').map(r => r.textContent)).toEqual(['Без звука', 'Со звуком'])
   expect(screen.getByRole('radio', { name: 'Со звуком' }).getAttribute('aria-checked')).toBe('true')
   expect(screen.getByText(/громкость медиа/)).toBeTruthy()
   fireEvent.click(screen.getByRole('radio', { name: 'Без звука' }))
@@ -287,4 +349,23 @@ it('подсказка «коснитесь экрана»: первый тап 
   expect(screen.getByText('Экран может погаснуть — коснитесь экрана')).toBeTruthy()
   tap()
   expect(paused()).toBe(true)
+})
+
+it('в AMRAP и For Time свайп назад не обнуляет основной блок, кнопка — обнуляет', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'up', prep: 0, cap: 0 }))
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(8_000))
+  expect(clock()).toBe('00:08')
+  gestures().swipe(120)
+  expect(clock()).toBe('00:08')
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
+  expect(clock()).toBe('00:00')
+})
+
+it('неизвестный режим в хранилище — интервалы, а не белый экран', () => {
+  localStorage.setItem('setgo-settings', JSON.stringify({ mode: 'whatever', work: 30 }))
+  render(<App />)
+  expect(screen.getByText('Раунды')).toBeTruthy()
+  expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ mode: 'intervals', work: 30 })
 })

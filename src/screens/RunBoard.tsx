@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react'
 import { Clock } from '../Clock'
-import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon } from '../icons'
+import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon, StopIcon } from '../icons'
 import { useT } from '../i18n'
-import { fmt } from '../workout'
+import { fmt, isOpen } from '../workout'
 import { CloseButton } from './CloseButton'
 import { useTapSwipe } from './gestures'
 import { isBeat, type RunView } from './runView'
@@ -18,6 +18,9 @@ import { isBeat, type RunView } from './runView'
  *
  * Последнюю минуту блока отсчёт — только секунды, крупно на всю ширину. В блоках до минуты
  * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
+ *
+ * Секундомер показывает прошедшее время, «вперёд» у него — «Стоп» (к итогу). Без предела
+ * у него нет «Осталось» и заливки. У секундомера и таймера нет раундов и циклов.
  */
 export function RunBoard(v: RunView) {
   const t = useT()
@@ -25,8 +28,12 @@ export function RunBoard(v: RunView) {
   const cur = v.blocks[v.idx]!
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
-  const short = v.sec < 60 || cur.d <= 60
-  const gestures = useTapSwipe({ onTap: v.onTap, onSwipeLeft: v.onSwipeNext, onSwipeRight: v.onPrev })
+  const intervals = settings.mode === 'intervals'
+  const open = isOpen(v.blocks.at(-1)!)
+  const shown = cur.up ? cur.d - sec : sec
+  // Секундомер считает от нуля: только секунды, если весь он не дольше минуты.
+  const short = cur.up ? cur.d <= 60 : v.sec < 60 || cur.d <= 60
+  const gestures = useTapSwipe({ onTap: v.onTap, onSwipeLeft: v.onSwipeNext, onSwipeRight: v.onSwipePrev })
 
   return (
     <div className={'land' + (v.paused ? ' paused' : '')} data-t={cur.t}>
@@ -37,10 +44,12 @@ export function RunBoard(v: RunView) {
           <button className="lbtn" aria-label={v.soundOn ? t.soundOff : t.soundOn} onClick={v.onToggleSound}>
             <SoundIcon on={v.soundOn} />
           </button>
-          <div className="linfo">
-            <span>{t.left}</span>
-            <Clock seconds={v.remaining} />
-          </div>
+          {!open && (
+            <div className="linfo">
+              <span>{t.left}</span>
+              <Clock seconds={v.remaining} />
+            </div>
+          )}
         </div>
         <h1 className="llabel" key={v.idx} style={{ '--chars': t.blocks[cur.t].length } as CSSProperties}>
           {t.blocks[cur.t]}
@@ -52,39 +61,45 @@ export function RunBoard(v: RunView) {
           <button className="lbtn pp" aria-label={v.paused ? t.resume : t.pause} onClick={v.onPause}>
             {v.paused ? <PlayIcon /> : <PauseIcon />}
           </button>
-          <button className="lbtn" aria-label={t.next} onClick={v.onNext}>
-            <NextIcon />
+          <button className="lbtn" aria-label={cur.up ? t.stop : t.next} onClick={v.onNext}>
+            {cur.up ? <StopIcon /> : <NextIcon />}
           </button>
         </div>
       </div>
 
       <div className="ltime" {...gestures}>
-        <div className="lfill" ref={v.fillRef} />
+        <div className={'lfill' + (isOpen(cur) ? ' off' : '')} ref={v.fillRef} />
         {/* Обёртка — для влёта цифр при старте, внутренний span пересоздаётся каждую секунду ради пульсации. */}
         <span className={'lclock' + (short ? ' short' : '')}>
           <span className={beat ? 'beat' : undefined} key={sec}>
-            <Clock seconds={sec} short={short} />
+            <Clock seconds={shown} short={short} />
           </span>
         </span>
         {v.hints}
       </div>
 
-      <div className="lbar">
-        <div className="lstat round" aria-label={t.roundOf(cur.r, settings.rounds)}>
-          {cur.r}
-          <small>/{settings.rounds}</small>
-        </div>
+      <div className={'lbar' + (intervals ? '' : ' solo')}>
+        {intervals && (
+          <div className="lstat round" aria-label={t.roundOf(cur.r, settings.rounds)}>
+            {cur.r}
+            <small>/{settings.rounds}</small>
+          </div>
+        )}
         <div className="lup">{t.upNext}</div>
         <div className="lnext" data-t={next?.t ?? 'fin'}>
-          {next ? `${t.blocks[next.t]}: ${fmt(next.d)}` : t.finish}
+          {!next ? t.finish : isOpen(next) ? t.blocks[next.t] : `${t.blocks[next.t]}: ${fmt(next.d)}`}
         </div>
-        <div className="lremain">
-          {t.left} <Clock seconds={v.remaining} />
-        </div>
-        <div className="lstat cycle" aria-label={t.cycleOf(cur.c, settings.cycles)}>
-          {cur.c}
-          <small>/{settings.cycles}</small>
-        </div>
+        {!open && (
+          <div className="lremain">
+            {t.left} <Clock seconds={v.remaining} />
+          </div>
+        )}
+        {intervals && (
+          <div className="lstat cycle" aria-label={t.cycleOf(cur.c, settings.cycles)}>
+            {cur.c}
+            <small>/{settings.cycles}</small>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -28,6 +28,8 @@ export type RunView = {
   onTap: () => void
   /** Свайп к следующему блоку — в последнем ничего не делает, см. Run. */
   onSwipeNext: () => void
+  /** Свайп к предыдущему блоку — в основном блоке AMRAP и For Time ничего не делает, см. Run. */
+  onSwipePrev: () => void
   onToggleSound: () => void
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { useT } from '../i18n'
 import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
-import { WorkoutTimer } from '../timer'
+import { WorkoutTimer, resultSeconds } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import type { Settings } from '../workout'
 import { useBlockFill } from './blockFill'
@@ -33,6 +33,9 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   useEffect(() => {
     finishRef.current = onFinish
   })
+  // Интервал ниже держит finish из первого рендера — это корректно: timer и settings не меняются,
+  // пока жив экран (App пересоздаёт его по key), а onFinish берётся из ref.
+  const finish = () => finishRef.current(resultSeconds(timer, settings.mode, Date.now()))
 
   const wake = useWakeLock()
   const audio = useAudioStatus()
@@ -53,7 +56,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
       const { finished, changed } = timer.advance(now)
       if (finished) {
         clearInterval(interval)
-        finishRef.current(timer.total)
+        finish()
         return
       }
       if (changed) {
@@ -79,7 +82,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     sync(Date.now())
   }
   const next = () => {
-    if (!timer.jump(timer.idx + 1, Date.now())) return finishRef.current(timer.total)
+    if (!timer.jump(timer.idx + 1, Date.now())) return finish()
     lastBeep.current = null
     fill.restart()
     onChange()
@@ -128,6 +131,11 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   const swipeNext = () => {
     if (timer.idx < timer.blocks.length - 1) next()
   }
+  // У AMRAP и For Time основной блок и есть результат: свайп назад обнулил бы его
+  // (через 2 секунды «назад» — к началу блока). Начать заново можно кнопкой.
+  const swipePrev = () => {
+    if (settings.mode === 'intervals' || timer.idx < timer.blocks.length - 1) prev()
+  }
 
   const toggleSound = () => {
     ensureAudio()
@@ -159,6 +167,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     onPause: togglePause,
     onTap: tap,
     onSwipeNext: swipeNext,
+    onSwipePrev: swipePrev,
     onToggleSound: toggleSound,
   }
 

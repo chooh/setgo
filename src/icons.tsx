@@ -25,6 +25,12 @@ export const NextIcon = () => (
   </svg>
 )
 
+export const StopIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor">
+    <rect x="5.5" y="5.5" width="13" height="13" rx="2" />
+  </svg>
+)
+
 export const PlayIcon = () => (
   <svg viewBox="0 0 24 24" fill="currentColor">
     <path d="M7 4.5v15l13-7.5z" />

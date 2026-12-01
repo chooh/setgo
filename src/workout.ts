@@ -1,43 +1,106 @@
+/** Интервалы — раунды и циклы; секундомер (For Time) считает вверх, таймер (AMRAP) — вниз. */
+export type Mode = 'intervals' | 'up' | 'down'
+
 export type Settings = {
+  mode: Mode
   prep: number
   work: number
   rest: number
   rounds: number
   cycles: number
   cycleRest: number
+  /** Предел секундомера, 0 — без предела. */
+  cap: number
+  /** Длительность таймера. */
+  countdown: number
 }
+
+const MODES: readonly Mode[] = ['intervals', 'up', 'down']
+
+/**
+ * Настройки из хранилища: недостающие поля (запись старой версии) — по умолчанию,
+ * неизвестный режим (запись более новой версии, испорченная запись) — интервалы.
+ * Иначе экран настройки упал бы на FIELDS[mode].
+ */
+export function normalizeSettings(raw: Partial<Settings>): Settings {
+  const s = { ...DEFAULTS, ...raw }
+  return MODES.includes(s.mode) ? s : { ...s, mode: 'intervals' }
+}
+
+/** Числовые настройки — те, что меняются кнопками ±. */
+export type NumKey = Exclude<keyof Settings, 'mode'>
 
 export type BlockType = 'prep' | 'work' | 'rest' | 'long'
 
-/** Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла. */
-export type Block = { t: BlockType; d: number; r: number; c: number }
+/**
+ * Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла.
+ * up — секундомер: на табло прошедшее время, а не оставшееся.
+ */
+export type Block = { t: BlockType; d: number; r: number; c: number; up?: boolean }
+
+/**
+ * Длительность секундомера без предела. Конечная, а не Infinity: так таймер, сохранение
+ * в localStorage (JSON) и восстановление работают без особых случаев.
+ */
+export const OPEN = 24 * 60 * 60
+
+/** Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее». */
+export const isOpen = (b: Block) => b.d === OPEN
+
+/** Ширина секундомера без предела в полосе блоков — как у десяти минут, иначе подготовка рядом не видна. */
+export const OPEN_PREVIEW = 600
 
 export type Field = {
-  k: keyof Settings
+  k: NumKey
   type: 'time' | 'count'
   min: number
   max: number
   color?: string
+  /** 0 — без предела, показывается как «∞». */
+  zeroIsOpen?: boolean
 }
 
-export const DEFAULTS: Settings = { prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 }
+export const DEFAULTS: Settings = {
+  mode: 'intervals',
+  prep: 10,
+  work: 40,
+  rest: 20,
+  rounds: 8,
+  cycles: 3,
+  cycleRest: 60,
+  cap: 0,
+  countdown: 600,
+}
 
-export const FIELDS: Field[] = [
-  { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' },
-  { k: 'work', type: 'time', min: 5, max: 3600, color: 'var(--work)' },
-  { k: 'rest', type: 'time', min: 0, max: 600, color: 'var(--rest)' },
-  { k: 'rounds', type: 'count', min: 1, max: 50 },
-  { k: 'cycles', type: 'count', min: 1, max: 20 },
-  { k: 'cycleRest', type: 'time', min: 0, max: 900, color: 'var(--long)' },
-]
+const PREP: Field = { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' }
 
-export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom'
+export const FIELDS: Record<Mode, Field[]> = {
+  intervals: [
+    PREP,
+    { k: 'work', type: 'time', min: 5, max: 3600, color: 'var(--work)' },
+    { k: 'rest', type: 'time', min: 0, max: 600, color: 'var(--rest)' },
+    { k: 'rounds', type: 'count', min: 1, max: 50 },
+    { k: 'cycles', type: 'count', min: 1, max: 20 },
+    { k: 'cycleRest', type: 'time', min: 0, max: 900, color: 'var(--long)' },
+  ],
+  up: [PREP, { k: 'cap', type: 'time', min: 0, max: 3600, color: 'var(--work)', zeroIsOpen: true }],
+  down: [PREP, { k: 'countdown', type: 'time', min: 5, max: 3600, color: 'var(--work)' }],
+}
 
-export const PRESETS: { id: PresetId; v: Settings }[] = [
-  { id: 'tabata', v: { prep: 10, work: 20, rest: 10, rounds: 8, cycles: 1, cycleRest: 60 } },
-  { id: 'hiit', v: { prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 } },
-  { id: 'boxing', v: { prep: 10, work: 180, rest: 60, rounds: 12, cycles: 1, cycleRest: 60 } },
-  { id: 'emom', v: { prep: 10, work: 60, rest: 0, rounds: 10, cycles: 1, cycleRest: 60 } },
+export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom' | 'amrap' | 'fortime'
+
+/**
+ * Пресет выставляет свои значения и выбран, пока все они совпадают с настройками.
+ * AMRAP и For Time задают только режим: время и лимит у них свои и запоминаются,
+ * а кнопка горит, пока выбран режим.
+ */
+export const PRESETS: { id: PresetId; v: Partial<Settings> }[] = [
+  { id: 'tabata', v: { mode: 'intervals', prep: 10, work: 20, rest: 10, rounds: 8, cycles: 1, cycleRest: 60 } },
+  { id: 'hiit', v: { mode: 'intervals', prep: 10, work: 40, rest: 20, rounds: 8, cycles: 3, cycleRest: 60 } },
+  { id: 'boxing', v: { mode: 'intervals', prep: 10, work: 180, rest: 60, rounds: 12, cycles: 1, cycleRest: 60 } },
+  { id: 'emom', v: { mode: 'intervals', prep: 10, work: 60, rest: 0, rounds: 10, cycles: 1, cycleRest: 60 } },
+  { id: 'amrap', v: { mode: 'down' } },
+  { id: 'fortime', v: { mode: 'up' } },
 ]
 
 export const COLORS: Record<BlockType, string> = {
@@ -56,11 +119,13 @@ export function fmt(seconds: number): string {
 /**
  * Разворачивает настройки в плоский список блоков. После последнего раунда цикла
  * идёт длинный отдых (или обычный, если длинный выключен); после последнего раунда
- * последнего цикла — ничего.
+ * последнего цикла — ничего. У секундомера и таймера — подготовка и один блок работы.
  */
 export function build(s: Settings): Block[] {
   const b: Block[] = []
   if (s.prep > 0) b.push({ t: 'prep', d: s.prep, r: 1, c: 1 })
+  if (s.mode === 'up') return [...b, { t: 'work', d: s.cap || OPEN, r: 1, c: 1, up: true }]
+  if (s.mode === 'down') return [...b, { t: 'work', d: s.countdown, r: 1, c: 1 }]
   for (let c = 1; c <= s.cycles; c++) {
     for (let r = 1; r <= s.rounds; r++) {
       b.push({ t: 'work', d: s.work, r, c })
@@ -84,5 +149,5 @@ export function stepped(f: Field, value: number, dir: 1 | -1): number {
   return Math.min(f.max, Math.max(f.min, value + dir * step))
 }
 
-export const matchesPreset = (s: Settings, v: Settings) =>
+export const matchesPreset = (s: Settings, v: Partial<Settings>) =>
   (Object.keys(v) as (keyof Settings)[]).every(k => s[k] === v[k])
