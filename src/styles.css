@@ -488,15 +488,6 @@ button:focus-visible {
   touch-action: manipulation;
   user-select: none;
 }
-.step.down {
-  transform: scale(0.8);
-  border-radius: 22px;
-  background: var(--c);
-  color: #000;
-}
-.field:has(.dot.count) .step.down {
-  color: var(--bg);
-}
 .sound {
   display: grid;
   gap: 10px;
