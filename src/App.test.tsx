@@ -466,6 +466,37 @@ it('введённое за пределом встаёт на предел, с�
   expect(rounds.closest('.field')!.classList.contains('nope')).toBe(true)
 })
 
+it('«Свободный»: текст вместо настроек, с ошибками «Начать» недоступна, на табло — названия упражнений', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Свободный' }))
+  const text = screen.getByRole('textbox', { name: 'Текст тренировки' })
+  const start = screen.getByRole('button', { name: 'Начать' }) as HTMLButtonElement
+  expect(screen.queryByRole('textbox', { name: 'Работа' })).toBeNull()
+  expect(start.disabled).toBe(true) // пустое поле — без сообщений об ошибках
+  expect(document.querySelector('.werrors')).toBeNull()
+
+  fireEvent.change(text, { target: { value: '## A x2\n- 1:30 Plank' } })
+  expect(start.disabled).toBe(true)
+  expect(screen.getByText('Строка 2: объём — повторения (15) или время мм:сс (00:50)')).toBeTruthy()
+
+  fireEvent.change(text, { target: { value: '## A x2\n- 00:30 Plank\n- 15 Squats\n  rest: 01:00' } })
+  expect(start.disabled).toBe(false)
+  expect(document.querySelector('.werrors')).toBeNull()
+  expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ mode: 'workout' })
+
+  fireEvent.click(start)
+  expect(block()).toBe('Подготовка')
+  expect(document.querySelector('.lnext')!.textContent).toBe('Plank: 00:30')
+  act(() => vi.advanceTimersByTime(10_100))
+  expect(block()).toBe('Plank')
+  expect(document.querySelector('.lnext')!.textContent).toBe('Squats')
+  // Повторения — секундомер: ждёт «вперёд».
+  act(() => vi.advanceTimersByTime(30_000 + 5 * 60_000))
+  expect(block()).toBe('Squats')
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
+  expect(block()).toBe('Отдых')
+})
+
 it('For Time: ноль в лимите — без предела', () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'На время' }))

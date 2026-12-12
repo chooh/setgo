@@ -605,6 +605,52 @@ button:focus-visible {
   border-radius: 36px;
   background: var(--prep);
 }
+/* Тренировка по тексту с ошибками: начать нельзя. */
+.start:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: default;
+}
+/* Текст тренировки («Свободный»): моноширинный — видны отступы свойств. */
+.wtext {
+  margin-top: 12px;
+}
+.wtext textarea {
+  display: block;
+  width: 100%;
+  min-height: 14em;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  /* Не меньше 16px: иначе iOS увеличивает страницу при вводе. */
+  font: 16px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.wtext textarea::placeholder {
+  color: var(--muted);
+}
+.wtext textarea:focus-visible {
+  outline: 3px solid var(--stat-1);
+  outline-offset: 2px;
+}
+.wtext textarea[aria-invalid='true'] {
+  border-color: var(--rest);
+}
+.werrors {
+  margin: 8px 4px 0;
+  padding: 0;
+  list-style: none;
+  /* Цвет текста, а не красный: красный на светлом фоне читается плохо, он — у полосы. */
+  border-left: 3px solid var(--rest);
+  padding-left: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+}
 /* Полоса блоков: доля блока — его длительность (--g). Изменения перетекают с пружиной. */
 .preview {
   display: flex;
@@ -1054,6 +1100,12 @@ button:focus-visible {
   overflow: hidden;
   padding: 0 3cqh;
   font-size: min(11cqh, 4.4cqw);
+}
+/* Длинное название упражнения — с многоточием. */
+.lnext > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Секундомер и таймер: без раунда и цикла. */

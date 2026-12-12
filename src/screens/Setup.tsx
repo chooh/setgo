@@ -23,6 +23,7 @@ import {
   type Field,
   type Settings,
 } from '../workout'
+import { parseWorkout } from '../workoutFormat'
 
 type Props = {
   settings: Settings
@@ -81,7 +82,8 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
         ))}
       </div>
 
-      <Preview blocks={blocks} />
+      {/* В тренировке по тексту повторения и отдых «сколько нужно» — как полминуты, а не десять минут. */}
+      <Preview blocks={blocks} open={settings.mode === 'workout' ? 30 : OPEN_PREVIEW} />
 
       <div className="fields">
         {FIELDS[settings.mode].map(f => (
@@ -95,6 +97,10 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
           />
         ))}
       </div>
+
+      {settings.mode === 'workout' && (
+        <WorkoutText value={settings.workout} onChange={workout => onChange(s => ({ ...s, workout }))} />
+      )}
 
       {settings.mode === 'intervals' && (
         <div className="summary">
@@ -111,7 +117,8 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
       <p className="sound-note">{soundLabel(t, sound).note}</p>
 
       <div className="startbar">
-        <button className="start" onClick={onStart}>
+        {/* Тренировку по тексту с ошибками не начать. */}
+        <button className="start" disabled={!blocks.length} onClick={onStart}>
           {t.start}
         </button>
       </div>
@@ -123,9 +130,9 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
  * Полоса блоков тренировки. Блоки плавно растут и сжимаются при изменении настроек:
  * новые вырастают из нуля (@starting-style в styles.css), лишние сначала сжимаются,
  * а потом удаляются. Когда блоков много (dense), без анимации.
- * Секундомер без предела — шириной OPEN_PREVIEW.
+ * Секундомер без предела — шириной open.
  */
-function Preview({ blocks }: { blocks: Block[] }) {
+function Preview({ blocks, open }: { blocks: Block[]; open: number }) {
   const [shown, setShown] = useState(blocks)
   const [prev, setPrev] = useState(blocks)
   if (prev !== blocks) {
@@ -148,8 +155,49 @@ function Preview({ blocks }: { blocks: Block[] }) {
       style={{ gap: dense ? 0 : blocks.length > 40 ? 1 : 2 }}
     >
       {shown.map((b, i) => (
-        <span key={i} style={{ '--g': i < blocks.length ? (isOpen(b) ? OPEN_PREVIEW : b.d) : 0, background: COLORS[b.t] } as CSSProperties} />
+        <span key={i} style={{ '--g': i < blocks.length ? (isOpen(b) ? open : b.d) : 0, background: COLORS[b.t] } as CSSProperties} />
       ))}
+    </div>
+  )
+}
+
+/** Пример формата в пустом поле. */
+const SAMPLE = `# Workout
+
+## A x3
+- 00:40 Plank
+- 15 Squats
+  rest: 01:00`
+
+/**
+ * Текст тренировки в формате SetGo (см. workoutFormat.ts) и ошибки разбора под ним.
+ * Пустое поле — без ошибок: там пример формата, а «Начать» и так недоступна.
+ */
+function WorkoutText({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT()
+  const parsed = parseWorkout(value)
+  const errors = parsed.ok || !value.trim() ? [] : parsed.errors
+  return (
+    <div className="wtext">
+      <textarea
+        aria-label={t.workoutText}
+        aria-invalid={errors.length > 0}
+        placeholder={SAMPLE}
+        value={value}
+        rows={10}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        onChange={e => onChange(e.target.value)}
+      />
+      {errors.length > 0 && (
+        <ul className="werrors" role="status">
+          {errors.map((e, i) => (
+            <li key={i}>{t.errorAt(e.line, t.parseErrors[e.code])}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

@@ -33,6 +33,9 @@ export function RunBoard(v: RunView) {
   const result = isResultBlock(settings.mode, v.blocks, v.idx)
   // Впереди повторения или отдых «сколько нужно» — сколько осталось, неизвестно.
   const open = !knownRemaining(v.blocks, v.idx)
+  // В тренировке по тексту вместо «Работа» — название упражнения.
+  const label = cur.ex?.name ?? t.blocks[cur.t]
+  const nextLabel = next && (next.ex?.name ?? t.blocks[next.t])
   const shown = cur.up ? cur.d - sec : sec
   // Секундомер считает от нуля: только секунды, если весь он не дольше минуты.
   const short = cur.up ? cur.d <= 60 : v.sec < 60 || cur.d <= 60
@@ -54,8 +57,8 @@ export function RunBoard(v: RunView) {
             </div>
           )}
         </div>
-        <h1 className="llabel" key={v.idx} style={{ '--chars': t.blocks[cur.t].length } as CSSProperties}>
-          {t.blocks[cur.t]}
+        <h1 className="llabel" key={v.idx} style={{ '--chars': label.length } as CSSProperties}>
+          {label}
         </h1>
         <div className="lright">
           <button className="lbtn" aria-label={t.prev} onClick={v.onPrev}>
@@ -90,7 +93,7 @@ export function RunBoard(v: RunView) {
         )}
         <div className="lup">{t.upNext}</div>
         <div className="lnext" data-t={next?.t ?? 'fin'}>
-          {!next ? t.finish : isOpen(next) ? t.blocks[next.t] : `${t.blocks[next.t]}: ${fmt(next.d)}`}
+          <span>{!next ? t.finish : isOpen(next) ? nextLabel : `${nextLabel}: ${fmt(next.d)}`}</span>
         </div>
         {!open && (
           <div className="lremain">

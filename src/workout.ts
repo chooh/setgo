@@ -121,12 +121,12 @@ export const FIELDS: Record<Mode, Field[]> = {
   workout: [PREP],
 }
 
-export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom' | 'amrap' | 'fortime'
+export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom' | 'amrap' | 'fortime' | 'free'
 
 /**
  * Пресет выставляет свои значения и выбран, пока все они совпадают с настройками.
- * AMRAP и For Time задают только режим: время и лимит у них свои и запоминаются,
- * а кнопка горит, пока выбран режим.
+ * AMRAP, For Time и «Свободный» задают только режим: время, лимит и текст тренировки
+ * у них свои и запоминаются, а кнопка горит, пока выбран режим.
  */
 export const PRESETS: { id: PresetId; v: Partial<Settings> }[] = [
   { id: 'tabata', v: { mode: 'intervals', prep: 10, work: 20, rest: 10, rounds: 8, cycles: 1, cycleRest: 60 } },
@@ -135,6 +135,7 @@ export const PRESETS: { id: PresetId; v: Partial<Settings> }[] = [
   { id: 'emom', v: { mode: 'intervals', prep: 10, work: 60, rest: 0, rounds: 10, cycles: 1, cycleRest: 60 } },
   { id: 'amrap', v: { mode: 'down' } },
   { id: 'fortime', v: { mode: 'up' } },
+  { id: 'free', v: { mode: 'workout' } },
 ]
 
 export const COLORS: Record<BlockType, string> = {
