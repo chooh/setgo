@@ -47,7 +47,7 @@ export function RunBoard(v: RunView) {
   const nextText = !next
     ? t.finish
     : nextReps !== undefined
-      ? `${nextLabel} ×${nextReps}`
+      ? `${nextLabel} × ${nextReps}`
       : isOpen(next)
         ? nextLabel
         : `${nextLabel}: ${fmt(next.d)}`

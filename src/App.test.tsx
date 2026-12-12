@@ -499,7 +499,7 @@ it('«Свободный»: текст вместо настроек, с оши�
   expect(document.querySelector('.lnext')!.textContent).toBe('Plank: 00:30')
   act(() => vi.advanceTimersByTime(10_100))
   expect(block()).toBe('Plank')
-  expect(document.querySelector('.lnext')!.textContent).toBe('Squats ×15')
+  expect(document.querySelector('.lnext')!.textContent).toBe('Squats × 15')
   // Повторения: вместо отсчёта их число, ждёт «вперёд».
   act(() => vi.advanceTimersByTime(30_000 + 5 * 60_000))
   expect(block()).toBe('Squats')
