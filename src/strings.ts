@@ -1,6 +1,6 @@
 import type { SoundMode } from './sound'
 import type { BlockType, NumKey, PresetId } from './workout'
-import type { ParseErrorCode } from './workoutFormat'
+import type { Limb, ParseErrorCode } from './workoutFormat'
 
 type SoundModeText = { label: string; note: string }
 
@@ -55,6 +55,12 @@ export type Dict = {
   roundOf: (r: number, n: number) => string
   cycleOf: (c: number, n: number) => string
   upNext: string
+  /** Подпись под названием упражнения: какая сторона (рука, нога) сейчас. */
+  limbs: Record<'L' | 'R', Record<Limb, string>>
+  /** Подпись у alt: стороны чередуются. */
+  alternating: string
+  /** Подпись под числом повторений. */
+  reps: (n: number) => string
   finish: string
   exit: string
   exitConfirm: string
@@ -66,6 +72,14 @@ export type Dict = {
   cycles: string
   again: string
   back: string
+}
+
+/** Славянское склонение по числу: 1 — one, 2–4 — few, остальное — many (11–14 — many). */
+const slavic = (one: string, few: string, many: string, onlyOne = false) => (n: number) => {
+  const d = n % 10
+  const dd = n % 100
+  if (onlyOne ? n === 1 : d === 1 && dd !== 11) return one
+  return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many
 }
 
 const ru: Dict = {
@@ -97,7 +111,7 @@ const ru: Dict = {
     noSection: 'упражнение до первого блока «## A»',
     badVolume: 'объём — повторения (15) или время мм:сс (00:50)',
     noName: 'нет названия упражнения',
-    sideAndAlt: '/side и alt вместе нельзя',
+    sideAndAlt: '/side, /arm, /leg и alt вместе нельзя',
     orphan: 'строка с отступом не под упражнением',
     duplicate: 'свойство указано дважды',
     badTempo: 'темп — четыре числа через дефис, например 2-0-X-0',
@@ -143,6 +157,12 @@ const ru: Dict = {
   roundOf: (r, n) => `Раунд ${r} из ${n}`,
   cycleOf: (c, n) => `Цикл ${c} из ${n}`,
   upNext: 'Далее',
+  limbs: {
+    L: { side: 'Левая сторона', arm: 'Левая рука', leg: 'Левая нога' },
+    R: { side: 'Правая сторона', arm: 'Правая рука', leg: 'Правая нога' },
+  },
+  alternating: 'Попеременно',
+  reps: slavic('повторение', 'повторения', 'повторений'),
   finish: 'Финиш',
   exit: 'Завершить тренировку',
   exitConfirm: 'Завершить?',
@@ -185,7 +205,7 @@ const en: Dict = {
     noSection: 'exercise before the first block “## A”',
     badVolume: 'volume is reps (15) or time mm:ss (00:50)',
     noName: 'exercise name is missing',
-    sideAndAlt: '/side and alt can’t be used together',
+    sideAndAlt: '/side, /arm, /leg and alt can’t be used together',
     orphan: 'indented line is not under an exercise',
     duplicate: 'property given twice',
     badTempo: 'tempo is four numbers with dashes, e.g. 2-0-X-0',
@@ -231,6 +251,12 @@ const en: Dict = {
   roundOf: (r, n) => `Round ${r} of ${n}`,
   cycleOf: (c, n) => `Cycle ${c} of ${n}`,
   upNext: 'Up next',
+  limbs: {
+    L: { side: 'Left Side', arm: 'Left Arm', leg: 'Left Leg' },
+    R: { side: 'Right Side', arm: 'Right Arm', leg: 'Right Leg' },
+  },
+  alternating: 'Alternating',
+  reps: n => (n === 1 ? 'rep' : 'reps'),
   finish: 'Finish',
   exit: 'End workout',
   exitConfirm: 'End?',
@@ -273,7 +299,7 @@ const ro: Dict = {
     noSection: 'exercițiu înainte de primul bloc „## A”',
     badVolume: 'volum: repetări (15) sau timp mm:ss (00:50)',
     noName: 'lipsește numele exercițiului',
-    sideAndAlt: '/side și alt nu merg împreună',
+    sideAndAlt: '/side, /arm, /leg și alt nu merg împreună',
     orphan: 'rând indentat în afara unui exercițiu',
     duplicate: 'proprietate dată de două ori',
     badTempo: 'tempo: patru numere cu cratimă, de ex. 2-0-X-0',
@@ -319,6 +345,12 @@ const ro: Dict = {
   roundOf: (r, n) => `Runda ${r} din ${n}`,
   cycleOf: (c, n) => `Ciclul ${c} din ${n}`,
   upNext: 'Urmează',
+  limbs: {
+    L: { side: 'Partea stângă', arm: 'Brațul stâng', leg: 'Piciorul stâng' },
+    R: { side: 'Partea dreaptă', arm: 'Brațul drept', leg: 'Piciorul drept' },
+  },
+  alternating: 'Alternativ',
+  reps: n => (n === 1 ? 'repetare' : 'repetări'),
   finish: 'Final',
   exit: 'Încheie antrenamentul',
   exitConfirm: 'Închei?',
@@ -361,7 +393,7 @@ const de: Dict = {
     noSection: 'Übung vor dem ersten Block „## A“',
     badVolume: 'Umfang: Wiederholungen (15) oder Zeit mm:ss (00:50)',
     noName: 'Name der Übung fehlt',
-    sideAndAlt: '/side und alt nicht zusammen',
+    sideAndAlt: '/side, /arm, /leg und alt nicht zusammen',
     orphan: 'eingerückte Zeile steht unter keiner Übung',
     duplicate: 'Eigenschaft doppelt angegeben',
     badTempo: 'Tempo: vier Zahlen mit Bindestrich, z. B. 2-0-X-0',
@@ -407,6 +439,12 @@ const de: Dict = {
   roundOf: (r, n) => `Runde ${r} von ${n}`,
   cycleOf: (c, n) => `Zyklus ${c} von ${n}`,
   upNext: 'Als Nächstes',
+  limbs: {
+    L: { side: 'Linke Seite', arm: 'Linker Arm', leg: 'Linkes Bein' },
+    R: { side: 'Rechte Seite', arm: 'Rechter Arm', leg: 'Rechtes Bein' },
+  },
+  alternating: 'Abwechselnd',
+  reps: n => (n === 1 ? 'Wiederholung' : 'Wiederholungen'),
   finish: 'Ziel',
   exit: 'Training beenden',
   exitConfirm: 'Beenden?',
@@ -449,7 +487,7 @@ const es: Dict = {
     noSection: 'ejercicio antes del primer bloque «## A»',
     badVolume: 'volumen: repeticiones (15) o tiempo mm:ss (00:50)',
     noName: 'falta el nombre del ejercicio',
-    sideAndAlt: '/side y alt no pueden ir juntos',
+    sideAndAlt: '/side, /arm, /leg y alt no pueden ir juntos',
     orphan: 'línea con sangría fuera de un ejercicio',
     duplicate: 'propiedad repetida',
     badTempo: 'tempo: cuatro números con guiones, p. ej. 2-0-X-0',
@@ -495,6 +533,12 @@ const es: Dict = {
   roundOf: (r, n) => `Ronda ${r} de ${n}`,
   cycleOf: (c, n) => `Ciclo ${c} de ${n}`,
   upNext: 'Siguiente',
+  limbs: {
+    L: { side: 'Lado izquierdo', arm: 'Brazo izquierdo', leg: 'Pierna izquierda' },
+    R: { side: 'Lado derecho', arm: 'Brazo derecho', leg: 'Pierna derecha' },
+  },
+  alternating: 'Alternando',
+  reps: n => (n === 1 ? 'repetición' : 'repeticiones'),
   finish: 'Meta',
   exit: 'Terminar entrenamiento',
   exitConfirm: '¿Terminar?',
@@ -538,7 +582,7 @@ const fr: Dict = {
     noSection: 'exercice avant le premier bloc « ## A »',
     badVolume: 'volume : répétitions (15) ou durée mm:ss (00:50)',
     noName: 'nom de l’exercice manquant',
-    sideAndAlt: '/side et alt ne vont pas ensemble',
+    sideAndAlt: '/side, /arm, /leg et alt ne vont pas ensemble',
     orphan: 'ligne indentée hors d’un exercice',
     duplicate: 'propriété en double',
     badTempo: 'tempo : quatre nombres avec des tirets, ex. 2-0-X-0',
@@ -584,6 +628,12 @@ const fr: Dict = {
   roundOf: (r, n) => `Tour ${r} sur ${n}`,
   cycleOf: (c, n) => `Cycle ${c} sur ${n}`,
   upNext: 'Ensuite',
+  limbs: {
+    L: { side: 'Côté gauche', arm: 'Bras gauche', leg: 'Jambe gauche' },
+    R: { side: 'Côté droit', arm: 'Bras droit', leg: 'Jambe droite' },
+  },
+  alternating: 'En alternance',
+  reps: n => (n <= 1 ? 'répétition' : 'répétitions'),
   finish: 'Fin',
   exit: 'Terminer l’entraînement',
   exitConfirm: 'Terminer ?',
@@ -626,7 +676,7 @@ const it: Dict = {
     noSection: 'esercizio prima del primo blocco «## A»',
     badVolume: 'volume: ripetizioni (15) o tempo mm:ss (00:50)',
     noName: 'manca il nome dell’esercizio',
-    sideAndAlt: '/side e alt non vanno insieme',
+    sideAndAlt: '/side, /arm, /leg e alt non vanno insieme',
     orphan: 'riga rientrata fuori da un esercizio',
     duplicate: 'proprietà ripetuta',
     badTempo: 'tempo: quattro numeri con trattini, es. 2-0-X-0',
@@ -672,6 +722,12 @@ const it: Dict = {
   roundOf: (r, n) => `Round ${r} di ${n}`,
   cycleOf: (c, n) => `Ciclo ${c} di ${n}`,
   upNext: 'A seguire',
+  limbs: {
+    L: { side: 'Lato sinistro', arm: 'Braccio sinistro', leg: 'Gamba sinistra' },
+    R: { side: 'Lato destro', arm: 'Braccio destro', leg: 'Gamba destra' },
+  },
+  alternating: 'Alternato',
+  reps: n => (n === 1 ? 'ripetizione' : 'ripetizioni'),
   finish: 'Fine',
   exit: 'Termina allenamento',
   exitConfirm: 'Terminare?',
@@ -714,7 +770,7 @@ const pl: Dict = {
     noSection: 'ćwiczenie przed pierwszym blokiem „## A”',
     badVolume: 'objętość: powtórzenia (15) lub czas mm:ss (00:50)',
     noName: 'brak nazwy ćwiczenia',
-    sideAndAlt: 'nie można łączyć /side i alt',
+    sideAndAlt: 'nie można łączyć /side, /arm, /leg i alt',
     orphan: 'wcięty wiersz poza ćwiczeniem',
     duplicate: 'właściwość podana dwa razy',
     badTempo: 'tempo: cztery liczby z myślnikami, np. 2-0-X-0',
@@ -760,6 +816,12 @@ const pl: Dict = {
   roundOf: (r, n) => `Runda ${r} z ${n}`,
   cycleOf: (c, n) => `Cykl ${c} z ${n}`,
   upNext: 'Dalej',
+  limbs: {
+    L: { side: 'Lewa strona', arm: 'Lewa ręka', leg: 'Lewa noga' },
+    R: { side: 'Prawa strona', arm: 'Prawa ręka', leg: 'Prawa noga' },
+  },
+  alternating: 'Naprzemiennie',
+  reps: slavic('powtórzenie', 'powtórzenia', 'powtórzeń', true),
   finish: 'Meta',
   exit: 'Zakończ trening',
   exitConfirm: 'Zakończyć?',
@@ -802,7 +864,7 @@ const uk: Dict = {
     noSection: 'вправа до першого блоку «## A»',
     badVolume: 'обсяг — повторення (15) або час мм:сс (00:50)',
     noName: 'немає назви вправи',
-    sideAndAlt: '/side і alt разом не можна',
+    sideAndAlt: '/side, /arm, /leg і alt разом не можна',
     orphan: 'рядок із відступом не під вправою',
     duplicate: 'властивість указана двічі',
     badTempo: 'темп — чотири числа через дефіс, наприклад 2-0-X-0',
@@ -848,6 +910,12 @@ const uk: Dict = {
   roundOf: (r, n) => `Раунд ${r} з ${n}`,
   cycleOf: (c, n) => `Цикл ${c} з ${n}`,
   upNext: 'Далі',
+  limbs: {
+    L: { side: 'Ліва сторона', arm: 'Ліва рука', leg: 'Ліва нога' },
+    R: { side: 'Права сторона', arm: 'Права рука', leg: 'Права нога' },
+  },
+  alternating: 'Почергово',
+  reps: slavic('повторення', 'повторення', 'повторень'),
   finish: 'Фініш',
   exit: 'Завершити тренування',
   exitConfirm: 'Завершити?',

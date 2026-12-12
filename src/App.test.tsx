@@ -499,12 +499,32 @@ it('«Свободный»: текст вместо настроек, с оши�
   expect(document.querySelector('.lnext')!.textContent).toBe('Plank: 00:30')
   act(() => vi.advanceTimersByTime(10_100))
   expect(block()).toBe('Plank')
-  expect(document.querySelector('.lnext')!.textContent).toBe('Squats')
-  // Повторения — секундомер: ждёт «вперёд».
+  expect(document.querySelector('.lnext')!.textContent).toBe('Squats ×15')
+  // Повторения: вместо отсчёта их число, ждёт «вперёд».
   act(() => vi.advanceTimersByTime(30_000 + 5 * 60_000))
   expect(block()).toBe('Squats')
+  expect(document.querySelector('.lreps')!.textContent).toBe('15повторений')
   fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
   expect(block()).toBe('Отдых')
+})
+
+it('стороны: под названием «Левая рука», потом «Правая рука»; alt — «Попеременно»', () => {
+  localStorage.setItem(
+    'setgo-settings',
+    JSON.stringify({ mode: 'workout', workout: '## A\n- 00:20/arm Plank\n- 21 alt Lunge\n- 3/leg Kick' }),
+  )
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const sub = () => document.querySelector('.lsub')?.textContent
+  expect([block(), sub()]).toEqual(['Plank', 'Левая рука'])
+  act(() => vi.advanceTimersByTime(20_100))
+  expect([block(), sub()]).toEqual(['Plank', 'Правая рука'])
+  act(() => vi.advanceTimersByTime(20_000))
+  expect([block(), sub()]).toEqual(['Lunge', 'Попеременно'])
+  expect(document.querySelector('.lreps')!.textContent).toBe('21повторение')
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
+  expect([block(), sub()]).toEqual(['Kick', 'Левая нога'])
+  expect(document.querySelector('.lreps')!.textContent).toBe('3повторения')
 })
 
 it('For Time: ноль в лимите — без предела', () => {

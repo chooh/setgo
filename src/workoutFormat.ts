@@ -3,7 +3,7 @@
  *
  *   # Название
  *   ## A x3 — Название блока
- *   - 00:20/side Split Squat Iso Hold
+ *   - 00:20/side Split Squat Iso Hold      (а ещё /arm и /leg)
  *   - 20 alt Kneel to Squat
  *     tempo: 2-0-2-0
  *     rest: 01:30-02:00
@@ -19,6 +19,9 @@ export type Volume = { reps: number } | { sec: number }
 /** each — значение на одну сторону, обе по очереди; alt — стороны чередуются, значение на обе. */
 export type Sides = 'none' | 'each' | 'alt'
 
+/** Чем «сторона» у each: /side, /arm, /leg — на табло «Left Side», «Left Arm», «Left Leg». */
+export type Limb = 'side' | 'arm' | 'leg'
+
 /** Отдых после упражнения: free — секундомер до «Go», range — можно идти с min, не дольше max. */
 export type Rest = { t: 'none' } | { t: 'fixed'; sec: number } | { t: 'range'; min: number; max: number } | { t: 'free' }
 
@@ -26,6 +29,8 @@ export type Exercise = {
   name: string
   volume: Volume
   sides: Sides
+  /** Только у each. */
+  limb?: Limb
   rest: Rest
   /** Э-П-К-П, например 2-0-X-0. */
   tempo?: string
@@ -54,7 +59,7 @@ export type ParseErrorCode =
   | 'badVolume'
   /** Нет названия упражнения. */
   | 'noName'
-  /** /side и alt вместе. */
+  /** /side (/arm, /leg) и alt вместе. */
   | 'sideAndAlt'
   /** Строка с отступом не под упражнением. */
   | 'orphan'
@@ -87,7 +92,7 @@ export function parseTime(s: string): number | null {
 
 const SECTION = /^##\s+([A-Za-z])(?:\s+[xX×](\d+))?(?:\s+[—–-]\s*(.*))?$/
 const EXERCISE = /^[-*]\s+(.*)$/
-const VOLUME = /^(\d+|\d{2}:\d{2})(\/side)?$/
+const VOLUME = /^(\d+|\d{2}:\d{2})(?:\/(side|arm|leg))?$/i
 const TEMPO = /^(\d+|X)-(\d+|X)-(\d+|X)-(\d+|X)$/i
 const PROPERTY = /^(tempo|weight|rest|video)\s*:\s*(.*)$/i
 const PREP = /^prep\s*:\s*(.*)$/i
@@ -206,7 +211,7 @@ export function parseWorkout(text: string): ParseResult {
   return { ok: true, workout }
 }
 
-/** «<объём>[/side] [alt] <название>» — упражнение или код ошибки. */
+/** «<объём>[/side|/arm|/leg] [alt] <название>» — упражнение или код ошибки. */
 function parseExercise(body: string): Exercise | ParseErrorCode {
   const [head = '', ...rest] = body.split(/\s+/)
   const v = VOLUME.exec(head)
@@ -230,7 +235,9 @@ function parseExercise(body: string): Exercise | ParseErrorCode {
   }
   const name = rest.join(' ')
   if (!name) return 'noName'
-  return { name, volume, sides, rest: { t: 'none' } }
+  const e: Exercise = { name, volume, sides, rest: { t: 'none' } }
+  if (v[2]) e.limb = v[2].toLowerCase() as Limb
+  return e
 }
 
 function parseRest(value: string): Rest | null {

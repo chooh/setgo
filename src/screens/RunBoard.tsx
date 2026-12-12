@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon, StopIcon } from '../icons'
 import { useT } from '../i18n'
-import { fmt, isOpen, isResultBlock, knownRemaining } from '../workout'
+import { fmt, isOpen, isResultBlock, knownRemaining, repsOf } from '../workout'
 import { CloseButton } from './CloseButton'
 import { useTapSwipe } from './gestures'
 import { isBeat, type RunView } from './runView'
@@ -22,6 +22,10 @@ import { isBeat, type RunView } from './runView'
  * Секундомер показывает прошедшее время, без предела у него нет «Осталось» и заливки.
  * «Осталось» нет и пока впереди есть секундомер без предела (повторения в тренировке по тексту).
  * В основном блоке AMRAP и For Time «вперёд» — «Стоп» (к итогу), раундов и циклов у них нет.
+ *
+ * В тренировке по тексту вместо «Работа» — название упражнения, под ним мелко сторона
+ * («Left Side», «Right Arm») или «Попеременно». На повторениях вместо отсчёта — их число:
+ * секундомер вверх только сбивал, а сколько делать, видно не было.
  */
 export function RunBoard(v: RunView) {
   const t = useT()
@@ -36,6 +40,17 @@ export function RunBoard(v: RunView) {
   // В тренировке по тексту вместо «Работа» — название упражнения.
   const label = cur.ex?.name ?? t.blocks[cur.t]
   const nextLabel = next && (next.ex?.name ?? t.blocks[next.t])
+  const side = cur.ex?.side
+  const sub = side === 'alt' ? t.alternating : side ? t.limbs[side][cur.ex?.limb ?? 'side'] : undefined
+  const reps = repsOf(cur)
+  const nextReps = repsOf(next)
+  const nextText = !next
+    ? t.finish
+    : nextReps !== undefined
+      ? `${nextLabel} ×${nextReps}`
+      : isOpen(next)
+        ? nextLabel
+        : `${nextLabel}: ${fmt(next.d)}`
   const shown = cur.up ? cur.d - sec : sec
   // Секундомер считает от нуля: только секунды, если весь он не дольше минуты.
   const short = cur.up ? cur.d <= 60 : v.sec < 60 || cur.d <= 60
@@ -57,9 +72,12 @@ export function RunBoard(v: RunView) {
             </div>
           )}
         </div>
-        <h1 className="llabel" key={v.idx} style={{ '--chars': label.length } as CSSProperties}>
-          {label}
-        </h1>
+        <div className={'ltitle' + (sub ? ' sub' : '')} key={v.idx}>
+          <h1 className="llabel" style={{ '--chars': label.length } as CSSProperties}>
+            {label}
+          </h1>
+          {sub && <p className="lsub">{sub}</p>}
+        </div>
         <div className="lright">
           <button className="lbtn" aria-label={t.prev} onClick={v.onPrev}>
             <PrevIcon />
@@ -75,12 +93,19 @@ export function RunBoard(v: RunView) {
 
       <div className="ltime" {...gestures}>
         <div className={'lfill' + (isOpen(cur) ? ' off' : '')} ref={v.fillRef} />
-        {/* Обёртка — для влёта цифр при старте, внутренний span пересоздаётся каждую секунду ради пульсации. */}
-        <span className={'lclock' + (short ? ' short' : '')}>
-          <span className={beat ? 'beat' : undefined} key={sec}>
-            <Clock seconds={shown} short={short} />
+        {reps !== undefined ? (
+          <span className="lclock lreps" key={v.idx} style={{ '--n': String(reps).length } as CSSProperties}>
+            <span>{reps}</span>
+            <small>{t.reps(reps)}</small>
           </span>
-        </span>
+        ) : (
+          // Обёртка — для влёта цифр при старте, внутренний span пересоздаётся каждую секунду ради пульсации.
+          <span className={'lclock' + (short ? ' short' : '')}>
+            <span className={beat ? 'beat' : undefined} key={sec}>
+              <Clock seconds={shown} short={short} />
+            </span>
+          </span>
+        )}
         {v.hints}
       </div>
 
@@ -93,7 +118,7 @@ export function RunBoard(v: RunView) {
         )}
         <div className="lup">{t.upNext}</div>
         <div className="lnext" data-t={next?.t ?? 'fin'}>
-          <span>{!next ? t.finish : isOpen(next) ? nextLabel : `${nextLabel}: ${fmt(next.d)}`}</span>
+          <span>{nextText}</span>
         </div>
         {!open && (
           <div className="lremain">

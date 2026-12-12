@@ -100,7 +100,15 @@ prep: 00:10
   it('повторения и отдых «сколько нужно» — секундомеры, диапазон — до максимума с минимумом', () => {
     expect(blocks[3]).toMatchObject({ up: true, ex: { volume: { reps: 15 }, tempo: '2-0-X-0' } })
     expect(blocks[4]).toEqual({ t: 'rest', d: 120, min: 90, r: 1, c: 1 })
-    expect(blocks[9]!.ex).toEqual({ name: 'Row', volume: { reps: 10 }, weight: '3 kg', section: 'B', rounds: 1, side: 'L' })
+    expect(blocks[9]!.ex).toEqual({
+      name: 'Row',
+      volume: { reps: 10 },
+      limb: 'side',
+      weight: '3 kg',
+      section: 'B',
+      rounds: 1,
+      side: 'L',
+    })
     expect(blocks[11]).toEqual({ t: 'rest', d: OPEN, r: 1, c: 2, up: true })
   })
 

@@ -85,6 +85,7 @@ describe('parseWorkout', () => {
       name: 'Split Squat Iso Hold',
       volume: { sec: 20 },
       sides: 'each',
+      limb: 'side',
       rest: { t: 'none' },
     })
     expect(a!.exercises[2]).toMatchObject({ name: 'Scap Push-up', volume: { reps: 20 }, sides: 'none' })
@@ -143,6 +144,18 @@ describe('parseWorkout', () => {
     const e = ok('## A\n- 10 Squats\n  Weight: bodyweight\n  Video: https://example.com/v\n  CHECK: per side or total?')
       .sections[0]!.exercises[0]!
     expect(e).toMatchObject({ weight: 'bodyweight', video: 'https://example.com/v', notes: 'CHECK: per side or total?' })
+  })
+
+  it('на каждую сторону — /side, /arm, /leg; с alt нельзя', () => {
+    const e = (v: string) => ok(`## A\n- ${v} Plank`).sections[0]!.exercises[0]!
+    expect(e('00:30/arm')).toMatchObject({ sides: 'each', limb: 'arm', volume: { sec: 30 } })
+    expect(e('12/leg')).toMatchObject({ sides: 'each', limb: 'leg', volume: { reps: 12 } })
+    expect(e('12/Side')).toMatchObject({ sides: 'each', limb: 'side' })
+    expect(e('12')).not.toHaveProperty('limb')
+    expect(errors('## A\n- 12/arm alt Lunge\n- 12/hand Lunge')).toEqual([
+      [2, 'sideAndAlt'],
+      [3, 'badVolume'],
+    ])
   })
 
   it('«alt» без названия после него — это название', () => {

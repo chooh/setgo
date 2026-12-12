@@ -969,6 +969,31 @@ button:focus-visible {
   overflow: hidden;
   animation: swap 0.55s var(--spring);
 }
+/* Название и под ним мелко сторона («Left Side») — в тренировке по тексту. */
+.ltitle {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ltitle > .llabel {
+  width: 100%;
+}
+/* С подписью название ниже: шапка в альбомной фиксированной высоты. */
+.ltitle.sub > .llabel {
+  font-size: min(11cqh, calc((100cqw - 2 * var(--side) - 9cqh) / (var(--chars) * 0.68)));
+}
+.lsub {
+  margin: 0.25em 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 5cqh;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: swap 0.55s 0.05s var(--spring) both;
+}
 /* Новое название блока въезжает со скосом. */
 @keyframes swap {
   from {
@@ -1009,6 +1034,24 @@ button:focus-visible {
   /* При старте цифры влетают. */
   animation: slam 0.7s 0.1s var(--spring) both;
   transition: font-size 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Повторения: крупно число, под ним мелко «повторений». Размер — по числу цифр (--n),
+   как у двух цифр последней минуты, но ниже: под числом подпись. */
+.lclock.lreps {
+  flex-direction: column;
+  align-items: center;
+  font-size: min(46cqh, calc(84cqw / (max(var(--n), 2) * 0.58)));
+}
+/* У отсчёта строка 0,8em — для числа над подписью мала: низ цифр залезал на подпись. */
+.lreps > span {
+  line-height: 1;
+}
+.lreps > small {
+  font-size: 0.14em;
+  line-height: 1;
+  margin-top: 0.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 /* Последняя минута — две цифры вместо пяти символов: крупнее, на всю ширину.
    В альбомной упор в высоту (60cqh, как у «ММ:СС»), выигрыш — в портретной. */
@@ -1141,9 +1184,18 @@ button:focus-visible {
   .linfo {
     display: none;
   }
-  .llabel {
+  .ltitle {
     grid-area: label;
+  }
+  .llabel,
+  .ltitle.sub > .llabel {
     font-size: min(11cqh, calc(92cqw / (var(--chars) * 0.68)));
+  }
+  .lsub {
+    font-size: min(5.5cqw, 3.6cqh);
+  }
+  .lclock.lreps {
+    font-size: min(40cqh, calc(88cqw / (max(var(--n), 2) * 0.58)));
   }
   /* В артефакте 40cqw — с ячейками отсчёта (2,48em) это почти вся ширина. */
   .ltime {
@@ -1225,6 +1277,7 @@ button:focus-visible {
     transition: none;
   }
   .llabel,
+  .lsub,
   .lclock,
   .lbtn.pp svg,
   .lclock > span.beat,

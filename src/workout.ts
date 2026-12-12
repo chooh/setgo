@@ -69,6 +69,9 @@ export const OPEN = 99 * 60 + 59
 /** Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее». */
 export const isOpen = (b: Block) => b.d === OPEN
 
+/** Сколько повторений в отрезке; не на повторения — undefined. */
+export const repsOf = (b?: Block) => (b?.ex && 'reps' in b.ex.volume ? b.ex.volume.reps : undefined)
+
 /** Сколько осталось до конца, известно, только если впереди нет отрезков без конца. */
 export const knownRemaining = (blocks: Block[], idx: number) => !blocks.slice(idx).some(isOpen)
 
