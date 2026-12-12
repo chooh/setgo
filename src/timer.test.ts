@@ -68,6 +68,54 @@ describe('WorkoutTimer', () => {
   })
 })
 
+describe('тренировка по тексту', () => {
+  // подготовка 10 с, 10 повторений, отдых 01:00–01:30, 20 с работы
+  const blocks = build({
+    ...DEFAULTS,
+    mode: 'workout',
+    prep: 10,
+    workout: '## A\n- 10 Squats\n  rest: 01:00-01:30\n- 00:20 Plank',
+  })
+
+  it('повторения ждут «вперёд», отдых диапазоном сам переходит на максимуме', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    t.advance(10_000)
+    expect(t.current.ex?.name).toBe('Squats')
+    expect(t.advance(10_000 + 30 * 60_000).changed).toBe(false)
+    t.jump(2, 40_000)
+    expect(t.untilSignal(40_000)).toBe(60_000)
+    expect(t.untilSignal(99_000)).toBe(1_000)
+    expect(t.untilSignal(100_000)).toBe(30_000)
+    t.advance(130_000)
+    expect(t.current.ex?.name).toBe('Plank')
+  })
+
+  it('итог — сколько шла на деле, без пауз', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    t.jump(1, 10_000)
+    t.togglePause(20_000)
+    t.togglePause(80_000)
+    t.jump(2, 110_000)
+    expect(resultSeconds(t, 'workout', 120_000)).toBe(60)
+    // Закончилась сама, пока приложение было закрыто, — до своего конца.
+    t.jump(3, 120_000)
+    expect(t.advance(500_000).finished).toBe(true)
+    expect(resultSeconds(t, 'workout', 500_000)).toBe(80)
+  })
+
+  it('пауза переживает снимок', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(1_000)
+    t.togglePause(6_000)
+    const r = WorkoutTimer.restore(blocks, JSON.parse(JSON.stringify(t.snapshot())))
+    expect(resultSeconds(r, 'workout', 99_000)).toBe(5)
+    r.togglePause(99_000)
+    expect(resultSeconds(r, 'workout', 101_000)).toBe(7)
+  })
+})
+
 describe('resultSeconds', () => {
   it('интервалы — вся тренировка по плану', () => {
     const t = new WorkoutTimer(blocks)

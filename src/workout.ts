@@ -1,5 +1,10 @@
-/** Интервалы — раунды и циклы; секундомер (For Time) считает вверх, таймер (AMRAP) — вниз. */
-export type Mode = 'intervals' | 'up' | 'down'
+import { parseWorkout, type Exercise, type Workout } from './workoutFormat'
+
+/**
+ * Интервалы — раунды и циклы; секундомер (For Time) считает вверх, таймер (AMRAP) — вниз;
+ * тренировка — по тексту в формате SetGo (см. workoutFormat.ts).
+ */
+export type Mode = 'intervals' | 'up' | 'down' | 'workout'
 
 export type Settings = {
   mode: Mode
@@ -13,9 +18,11 @@ export type Settings = {
   cap: number
   /** Длительность таймера. */
   countdown: number
+  /** Текст тренировки. */
+  workout: string
 }
 
-const MODES: readonly Mode[] = ['intervals', 'up', 'down']
+const MODES: readonly Mode[] = ['intervals', 'up', 'down', 'workout']
 
 /**
  * Настройки из хранилища: недостающие поля (запись старой версии) — по умолчанию,
@@ -24,19 +31,33 @@ const MODES: readonly Mode[] = ['intervals', 'up', 'down']
  */
 export function normalizeSettings(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw }
+  if (typeof s.workout !== 'string') s.workout = ''
   return MODES.includes(s.mode) ? s : { ...s, mode: 'intervals' }
 }
 
 /** Числовые настройки — те, что меняются кнопками ±. */
-export type NumKey = Exclude<keyof Settings, 'mode'>
+export type NumKey = Exclude<keyof Settings, 'mode' | 'workout'>
 
 export type BlockType = 'prep' | 'work' | 'rest' | 'long'
 
+/** Упражнение тренировки по тексту в отрезке работы. */
+export type Step = Omit<Exercise, 'rest' | 'sides'> & {
+  /** Блок формата: буква и сколько в нём раундов. */
+  section: string
+  rounds: number
+  /** Сторона: L и R — по очереди, alt — чередуются внутри подхода. */
+  side?: 'L' | 'R' | 'alt'
+}
+
 /**
- * Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла.
+ * Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла
+ * (в тренировке по тексту цикл — номер блока формата).
  * up — секундомер: на табло прошедшее время, а не оставшееся.
+ * Отрезок без конца (повторения, отдых «сколько нужно») — секундомер длиной OPEN:
+ * дальше по кнопке. min — отдых диапазоном: с этой секунды можно идти, сигнал;
+ * в конце (d) переход сам.
  */
-export type Block = { t: BlockType; d: number; r: number; c: number; up?: boolean }
+export type Block = { t: BlockType; d: number; r: number; c: number; up?: boolean; min?: number; ex?: Step }
 
 /**
  * Длительность секундомера без предела — 99:59, больше на табло не помещается (5 знаков).
@@ -48,12 +69,15 @@ export const OPEN = 99 * 60 + 59
 /** Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее». */
 export const isOpen = (b: Block) => b.d === OPEN
 
+/** Сколько осталось до конца, известно, только если впереди нет отрезков без конца. */
+export const knownRemaining = (blocks: Block[], idx: number) => !blocks.slice(idx).some(isOpen)
+
 /**
  * Основной блок AMRAP и For Time: его время и есть результат. На табло у него «Стоп»
  * вместо «вперёд», а случайный свайп или стрелка назад его не обнуляют.
  */
 export const isResultBlock = (mode: Mode, blocks: Block[], idx: number) =>
-  mode !== 'intervals' && idx === blocks.length - 1
+  (mode === 'up' || mode === 'down') && idx === blocks.length - 1
 
 /** Ширина секундомера без предела в полосе блоков — как у десяти минут, иначе подготовка рядом не видна. */
 export const OPEN_PREVIEW = 600
@@ -78,6 +102,7 @@ export const DEFAULTS: Settings = {
   cycleRest: 60,
   cap: 0,
   countdown: 600,
+  workout: '',
 }
 
 const PREP: Field = { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' }
@@ -93,6 +118,7 @@ export const FIELDS: Record<Mode, Field[]> = {
   ],
   up: [PREP, { k: 'cap', type: 'time', min: 0, max: 3600, color: 'var(--work)', zeroIsOpen: true }],
   down: [PREP, { k: 'countdown', type: 'time', min: 5, max: 3600, color: 'var(--work)' }],
+  workout: [PREP],
 }
 
 export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom' | 'amrap' | 'fortime'
@@ -128,10 +154,15 @@ export function fmt(seconds: number): string {
  * Разворачивает настройки в плоский список блоков. После последнего раунда цикла
  * идёт длинный отдых (или обычный, если длинный выключен); после последнего раунда
  * последнего цикла — ничего. У секундомера и таймера — подготовка и один блок работы.
+ * Тренировка по тексту с ошибками — пустой список.
  */
 export function build(s: Settings): Block[] {
   const b: Block[] = []
   if (s.prep > 0) b.push({ t: 'prep', d: s.prep, r: 1, c: 1 })
+  if (s.mode === 'workout') {
+    const parsed = parseWorkout(s.workout)
+    return parsed.ok ? [...b, ...expand(parsed.workout)] : []
+  }
   if (s.mode === 'up') return [...b, { t: 'work', d: s.cap || OPEN, r: 1, c: 1, up: true }]
   if (s.mode === 'down') return [...b, { t: 'work', d: s.countdown, r: 1, c: 1 }]
   for (let c = 1; c <= s.cycles; c++) {
@@ -145,6 +176,37 @@ export function build(s: Settings): Block[] {
       }
     }
   }
+  return b
+}
+
+/**
+ * Тренировка по тексту — отрезками: раунды каждого блока, в раунде упражнения по порядку,
+ * после упражнения его отдых. Упражнение на каждую сторону — два отрезка подряд, без паузы:
+ * смена стороны — только сигнал перехода. Отдыха после самого последнего упражнения нет.
+ */
+export function expand(w: Workout): Block[] {
+  const b: Block[] = []
+  w.sections.forEach((s, si) => {
+    const c = si + 1
+    for (let r = 1; r <= s.rounds; r++) {
+      s.exercises.forEach((e, ei) => {
+        const { rest, sides, ...info } = e
+        const step: Step = { ...info, section: s.id, rounds: s.rounds }
+        const work = (side?: Step['side']): Block => {
+          const ex = side ? { ...step, side } : step
+          return 'sec' in e.volume ? { t: 'work', d: e.volume.sec, r, c, ex } : { t: 'work', d: OPEN, r, c, up: true, ex }
+        }
+        if (sides === 'each') b.push(work('L'), work('R'))
+        else b.push(work(sides === 'alt' ? 'alt' : undefined))
+
+        const last = c === w.sections.length && r === s.rounds && ei === s.exercises.length - 1
+        if (last) return
+        if (rest.t === 'fixed') b.push({ t: 'rest', d: rest.sec, r, c })
+        else if (rest.t === 'range') b.push({ t: 'rest', d: rest.max, min: rest.min, r, c })
+        else if (rest.t === 'free') b.push({ t: 'rest', d: OPEN, r, c, up: true })
+      })
+    }
+  })
   return b
 }
 

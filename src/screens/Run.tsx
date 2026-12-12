@@ -28,6 +28,8 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   const [, rerender] = useReducer((x: number) => x + 1, 0)
   const fill = useBlockFill(timer)
   const lastBeep = useRef<number | null>(null)
+  /** Индекс отдыха диапазоном, где уже был сигнал «можно идти». */
+  const goSignal = useRef(-1)
   const shown = useRef('')
   const finishRef = useRef(onFinish)
   useEffect(() => {
@@ -64,7 +66,15 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         lastBeep.current = null
         fill.restart()
       }
-      const sec = Math.ceil(timer.remaining(now) / 1000)
+      // Отдых диапазоном: с минимума можно идти — сигнал, как при смене блока. Только в первую
+      // секунду после минимума: после перезапуска приложения посреди отдыха он был бы невпопад.
+      const { min } = timer.current
+      const el = timer.elapsed(now)
+      if (min !== undefined && goSignal.current !== timer.idx && el >= min * 1000 && el < min * 1000 + 1000) {
+        goSignal.current = timer.idx
+        changeBeep()
+      }
+      const sec = Math.ceil(timer.untilSignal(now) / 1000)
       if (sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
         lastBeep.current = sec
         countBeep()
@@ -84,6 +94,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   const next = () => {
     if (!timer.jump(timer.idx + 1, Date.now())) return finish()
     lastBeep.current = null
+    goSignal.current = -1
     fill.restart()
     onChange()
     sync(Date.now())
@@ -91,6 +102,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   const prev = () => {
     timer.back(Date.now())
     lastBeep.current = null
+    goSignal.current = -1
     fill.restart()
     onChange()
     sync(Date.now())

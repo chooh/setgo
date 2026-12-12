@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Clock } from '../Clock'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SoundIcon, StopIcon } from '../icons'
 import { useT } from '../i18n'
-import { fmt, isOpen, isResultBlock } from '../workout'
+import { fmt, isOpen, isResultBlock, knownRemaining } from '../workout'
 import { CloseButton } from './CloseButton'
 import { useTapSwipe } from './gestures'
 import { isBeat, type RunView } from './runView'
@@ -20,6 +20,7 @@ import { isBeat, type RunView } from './runView'
  * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
  *
  * Секундомер показывает прошедшее время, без предела у него нет «Осталось» и заливки.
+ * «Осталось» нет и пока впереди есть секундомер без предела (повторения в тренировке по тексту).
  * В основном блоке AMRAP и For Time «вперёд» — «Стоп» (к итогу), раундов и циклов у них нет.
  */
 export function RunBoard(v: RunView) {
@@ -30,7 +31,8 @@ export function RunBoard(v: RunView) {
   const beat = isBeat(v)
   const intervals = settings.mode === 'intervals'
   const result = isResultBlock(settings.mode, v.blocks, v.idx)
-  const open = isOpen(v.blocks.at(-1)!)
+  // Впереди повторения или отдых «сколько нужно» — сколько осталось, неизвестно.
+  const open = !knownRemaining(v.blocks, v.idx)
   const shown = cur.up ? cur.d - sec : sec
   // Секундомер считает от нуля: только секунды, если весь он не дольше минуты.
   const short = cur.up ? cur.d <= 60 : v.sec < 60 || cur.d <= 60

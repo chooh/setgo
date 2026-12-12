@@ -47,6 +47,16 @@ it('неизвестный режим в записи — тренировка �
   expect(localStorage.getItem('setgo-run')).toBeNull()
 })
 
+it('тренировка по тексту продолжается после перезапуска', () => {
+  const s: Settings = { ...DEFAULTS, mode: 'workout', prep: 10, workout: '## A x2\n- 15 Squats\n  rest: 00:30' }
+  const t = new WorkoutTimer(build(s))
+  t.start(0)
+  saveRun(s, t)
+  const r = loadRun(5 * 60_000)
+  expect(r).toMatchObject({ name: 'run', settings: { mode: 'workout' } })
+  if (r?.name === 'run') expect(r.timer.current.ex?.name).toBe('Squats')
+})
+
 it('испорченная запись игнорируется', () => {
   localStorage.setItem('setgo-run', '{"settings":{"rounds":2},"timer":{"idx":99}}')
   expect(loadRun(0)).toBeNull()
