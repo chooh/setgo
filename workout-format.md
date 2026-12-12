@@ -9,10 +9,11 @@ It is meant to be easy for a person to write and read, and simple for the app to
 
 ```
 Workout
+├─ prep         countdown before the first exercise (optional)
 └─ Block (A, B, C, …) — repeated N rounds
    └─ Exercise (done in order, then the round repeats)
         volume     reps OR time
-        sides      none | per side | alternating
+        sides      none | per side (side, arm or leg) | alternating
         tempo      optional
         weight     optional
         rest       rest AFTER this exercise (default: none)
@@ -23,12 +24,13 @@ Workout
 - A workout is a sequence of blocks, done one after another.
 - A block is a list of exercises done in order. The whole list is one **round**. After the last exercise, the round repeats until all rounds are done.
 - There is no separate "rest between rounds": it is the `rest` of the block's last exercise.
+- The `rest` of the very last exercise of the workout is ignored: when the last exercise ends, the workout is over.
 
 ---
 
 ## 2. Time format
 
-**Every time value, for both exercises and rest, is written as `mm:ss`.**
+**Every time value, for exercises, rest and preparation, is written as `mm:ss`.**
 
 - Always 2 digits for minutes and 2 digits for seconds.
 - Regex: `\d{2}:[0-5]\d`
@@ -54,6 +56,14 @@ A number without a colon is never a time. It always means reps.
 
 One `#` line at the top of the workout.
 
+### Preparation
+
+```markdown
+prep: 00:10
+```
+
+A countdown before the first exercise, written as `mm:ss`. One `prep:` line, not indented, before the first block. It is optional: if it is omitted, the workout starts right away with the first exercise. `prep: 00:00` is the same as no line.
+
 ### Block
 
 ```markdown
@@ -69,7 +79,7 @@ One `#` line at the top of the workout.
 ### Exercise
 
 ```markdown
-- <volume>[/side] [alt] <Exercise Name>
+- <volume>[/side|/arm|/leg] [alt] <Exercise Name>
 ```
 
 One list line per exercise. It starts with the volume, followed by the name.
@@ -83,13 +93,15 @@ Sides modifiers:
 
 | Modifier | Meaning | Example |
 |---|---|---|
-| `/side` | The value is for **one side**. The timer runs it twice, once per side, with a side switch between them. | `- 00:20/side Split Squat Iso Hold` → 20 s left, switch, 20 s right |
+| `/side` | The value is for **one side**. The timer runs it twice, first left, then right; the switch is a signal, with no pause. The screen shows "Left Side", then "Right Side". | `- 00:20/side Split Squat Iso Hold` → 20 s left, signal, 20 s right |
+| `/arm` | Same as `/side`, but for arms: "Left Arm", then "Right Arm". | `- 00:30/arm Single Arm Plank` |
+| `/leg` | Same as `/side`, but for legs: "Left Leg", then "Right Leg". | `- 10/leg Single Leg Deadlift` |
 | `alt` | Sides **alternate** within one set. The value is the **total** count. There is no side switch. | `- 20 alt Kneel to Squat` → 20 reps total, alternating legs |
 | *(none)* | No sides. | `- 15 V-ups` |
 
 Rules:
-- For anything done on both sides one after another, always write the value **for one side** with `/side`. Example: "1:00 total, 30 sec per arm" → `- 00:30/side Single Arm Plank`.
-- Never use `/side` and `alt` together.
+- For anything done on both sides one after another, always write the value **for one side**. Use `/arm` or `/leg` when the sides are arms or legs, and `/side` otherwise. Example: "1:00 total, 30 sec per arm" → `- 00:30/arm Single Arm Plank`.
+- Never use `/side`, `/arm` or `/leg` together with `alt`.
 
 ### Exercise properties
 
@@ -161,7 +173,7 @@ Typical source text (Russian coaching platform export) and how to map it:
 | `20 sec`, `2 min`, `1.5 минуты` | `00:20`, `02:00`, `01:30` |
 | `3 rounds` / `3 круга` in a block description | `x3`. |
 | `@ 3 кг` | `weight: 3 kg` |
-| `15/side`, `20 sec/side`, `30 sec/arm` | Value for one side with `/side`. If the source gives a total time for both sides (e.g. `1:00` + "30 sec/arm"), write the per-side value: `00:30/side`. |
+| `15/side`, `20 sec/side`, `30 sec/arm`, `10/leg` | Value for one side with `/side`, `/arm` or `/leg`, matching the source ("рука" → `/arm`, "нога" → `/leg`, otherwise `/side`). If the source gives a total time for both sides (e.g. `1:00` + "30 sec/arm"), write the per-side value: `00:30/arm`. |
 | "стороны чередуются", "ноги чередуются", "суммарно", "1 сторона = 1 повторение" | `alt`, and the number stays the total. |
 | "2 сек вниз, без паузы, 2 сек вверх" | `tempo: 2-0-2-0` |
 | "2 сек вниз, без паузы, резко вверх" | `tempo: 2-0-X-0` |
@@ -170,6 +182,7 @@ Typical source text (Russian coaching platform export) and how to map it:
 | "отдых 1.5-2 минуты", "отдых 2-2.5 минуты" | `rest: 01:30-02:00`, `rest: 02:00-02:30` |
 | "отдых столько, сколько нужно…" | `rest: free` + the reason as a note. |
 | Video link | `video: <url>` |
+| "подготовка", "разминка перед стартом N сек" | `prep: mm:ss` before the first block. If the source says nothing, write `prep: 00:10`. |
 
 **Leave out:**
 - Platform UI text: `История`, `1 видео`, `Описание и состав`, `Комментарий тренера`.
@@ -193,6 +206,8 @@ Typical source text (Russian coaching platform export) and how to map it:
 ```markdown
 # Workout 1
 
+prep: 00:10
+
 ## A x3 — For quality
 - 00:20/side Split Squat Iso Hold
 - 00:20 Plank
@@ -206,7 +221,7 @@ Typical source text (Russian coaching platform export) and how to map it:
 - 20 alt Low Switch Landmine Cossack Squat
   tempo: 2-0-2-0
   No barbell. 1 side = 1 rep.
-- 00:30/side Single Arm Plank
+- 00:30/arm Single Arm Plank
   rest: 02:00
 
 ## C x3
@@ -223,6 +238,8 @@ Typical source text (Russian coaching platform export) and how to map it:
 
 ```markdown
 # Workout 2
+
+prep: 00:10
 
 ## A x3
 - 00:50 Deadbug
