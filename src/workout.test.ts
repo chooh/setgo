@@ -79,27 +79,45 @@ prep: 00:10
   // Подготовка в настройках у тренировки по тексту не действует: только prep: в тексте.
   const blocks = build({ ...DEFAULTS, mode: 'workout', prep: 30, workout: text })
 
-  it('подготовка, раунды блоков, стороны подряд, отдых после упражнения, кроме самого последнего', () => {
-    expect(blocks.map(b => [b.t, b.d, b.r, b.c, b.ex?.name, b.ex?.side])).toEqual([
-      ['prep', 10, 1, 1, undefined, undefined],
-      ['work', 20, 1, 1, 'Iso Hold', 'L'],
-      ['work', 20, 1, 1, 'Iso Hold', 'R'],
-      ['work', OPEN, 1, 1, 'Lunge', 'alt'],
-      ['rest', 120, 1, 1, undefined, undefined],
-      ['work', 20, 2, 1, 'Iso Hold', 'L'],
-      ['work', 20, 2, 1, 'Iso Hold', 'R'],
-      ['work', OPEN, 2, 1, 'Lunge', 'alt'],
-      ['rest', 120, 2, 1, undefined, undefined],
-      ['work', OPEN, 1, 2, 'Row', 'L'],
-      ['work', OPEN, 1, 2, 'Row', 'R'],
-      ['rest', OPEN, 1, 2, undefined, undefined],
-      ['work', 30, 1, 2, 'Plank', undefined],
+  it('подготовка, круги блоков, стороны подряд, отдых после упражнения, кроме самого последнего', () => {
+    expect(blocks.map(b => [b.t, b.d, b.ex?.name, b.ex?.side, b.ex?.round])).toEqual([
+      ['prep', 10, undefined, undefined, undefined],
+      ['work', 20, 'Iso Hold', 'L', 1],
+      ['work', 20, 'Iso Hold', 'R', 1],
+      ['work', OPEN, 'Lunge', 'alt', 1],
+      ['rest', 120, undefined, undefined, undefined],
+      ['work', 20, 'Iso Hold', 'L', 2],
+      ['work', 20, 'Iso Hold', 'R', 2],
+      ['work', OPEN, 'Lunge', 'alt', 2],
+      ['rest', 120, undefined, undefined, undefined],
+      ['work', OPEN, 'Row', 'L', 1],
+      ['work', OPEN, 'Row', 'R', 1],
+      ['rest', OPEN, undefined, undefined, undefined],
+      ['work', 30, 'Plank', undefined, 1],
+    ])
+  })
+
+  it('на табло раунд — упражнение блока, цикл — блок; отдых — у своего упражнения', () => {
+    expect(blocks.map(b => `${b.r}/${b.rn} ${b.c}/${b.cn}`)).toEqual([
+      '1/2 1/2', // подготовка — как первое упражнение
+      '1/2 1/2',
+      '1/2 1/2',
+      '2/2 1/2',
+      '2/2 1/2',
+      '1/2 1/2',
+      '1/2 1/2',
+      '2/2 1/2',
+      '2/2 1/2',
+      '1/2 2/2',
+      '1/2 2/2',
+      '1/2 2/2',
+      '2/2 2/2',
     ])
   })
 
   it('повторения и отдых «сколько нужно» — секундомеры, диапазон — до максимума с минимумом', () => {
     expect(blocks[3]).toMatchObject({ up: true, ex: { volume: { reps: 15 }, tempo: '2-0-X-0' } })
-    expect(blocks[4]).toEqual({ t: 'rest', d: 120, min: 90, r: 1, c: 1 })
+    expect(blocks[4]).toEqual({ t: 'rest', d: 120, min: 90, r: 2, c: 1, rn: 2, cn: 2 })
     expect(blocks[9]!.ex).toEqual({
       name: 'Row',
       volume: { reps: 10 },
@@ -107,9 +125,10 @@ prep: 00:10
       weight: '3 kg',
       section: 'B',
       rounds: 1,
+      round: 1,
       side: 'L',
     })
-    expect(blocks[11]).toEqual({ t: 'rest', d: OPEN, r: 1, c: 2, up: true })
+    expect(blocks[11]).toEqual({ t: 'rest', d: OPEN, r: 1, c: 2, rn: 2, cn: 2, up: true })
   })
 
   it('«Осталось» известно, только если впереди нет секундомеров без предела', () => {

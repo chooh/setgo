@@ -42,22 +42,34 @@ export type BlockType = 'prep' | 'work' | 'rest' | 'long'
 
 /** Упражнение тренировки по тексту в отрезке работы. */
 export type Step = Omit<Exercise, 'rest' | 'sides'> & {
-  /** Блок формата: буква и сколько в нём раундов. */
+  /** Блок формата: буква, сколько в нём кругов (x3) и какой круг идёт. */
   section: string
   rounds: number
+  round: number
   /** Сторона: L и R — по очереди, alt — чередуются внутри подхода. */
   side?: 'L' | 'R' | 'alt'
 }
 
 /**
- * Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла
- * (в тренировке по тексту цикл — номер блока формата).
+ * Один отрезок тренировки: тип, длительность в секундах, номер раунда и цикла.
+ * В тренировке по тексту раунд — номер упражнения в блоке формата, цикл — номер блока,
+ * а сколько их всего — rn и cn (у интервалов — в настройках).
  * up — секундомер: на табло прошедшее время, а не оставшееся.
  * Отрезок без конца (повторения, отдых «сколько нужно») — секундомер длиной OPEN:
  * дальше по кнопке. min — отдых диапазоном: с этой секунды можно идти, сигнал;
  * в конце (d) переход сам.
  */
-export type Block = { t: BlockType; d: number; r: number; c: number; up?: boolean; min?: number; ex?: Step }
+export type Block = {
+  t: BlockType
+  d: number
+  r: number
+  c: number
+  rn?: number
+  cn?: number
+  up?: boolean
+  min?: number
+  ex?: Step
+}
 
 /**
  * Длительность секундомера без предела — 99:59, больше на табло не помещается (5 знаков).
@@ -202,25 +214,29 @@ export function build(s: Settings): Block[] {
  */
 export function expand(w: Workout): Block[] {
   const b: Block[] = []
-  if (w.prep) b.push({ t: 'prep', d: w.prep, r: 1, c: 1 })
+  const cn = w.sections.length
+  if (w.prep) b.push({ t: 'prep', d: w.prep, r: 1, c: 1, rn: w.sections[0]?.exercises.length, cn })
   w.sections.forEach((s, si) => {
     const c = si + 1
-    for (let r = 1; r <= s.rounds; r++) {
+    const rn = s.exercises.length
+    for (let round = 1; round <= s.rounds; round++) {
       s.exercises.forEach((e, ei) => {
+        // На табло раунд — упражнение блока, цикл — блок; отдых — у своего упражнения.
+        const at = { r: ei + 1, c, rn, cn }
         const { rest, sides, ...info } = e
-        const step: Step = { ...info, section: s.id, rounds: s.rounds }
+        const step: Step = { ...info, section: s.id, rounds: s.rounds, round }
         const work = (side?: Step['side']): Block => {
           const ex = side ? { ...step, side } : step
-          return 'sec' in e.volume ? { t: 'work', d: e.volume.sec, r, c, ex } : { t: 'work', d: OPEN, r, c, up: true, ex }
+          return 'sec' in e.volume ? { t: 'work', d: e.volume.sec, ...at, ex } : { t: 'work', d: OPEN, ...at, up: true, ex }
         }
         if (sides === 'each') b.push(work('L'), work('R'))
         else b.push(work(sides === 'alt' ? 'alt' : undefined))
 
-        const last = c === w.sections.length && r === s.rounds && ei === s.exercises.length - 1
+        const last = c === cn && round === s.rounds && ei === rn - 1
         if (last) return
-        if (rest.t === 'fixed') b.push({ t: 'rest', d: rest.sec, r, c })
-        else if (rest.t === 'range') b.push({ t: 'rest', d: rest.max, min: rest.min, r, c })
-        else if (rest.t === 'free') b.push({ t: 'rest', d: OPEN, r, c, up: true })
+        if (rest.t === 'fixed') b.push({ t: 'rest', d: rest.sec, ...at })
+        else if (rest.t === 'range') b.push({ t: 'rest', d: rest.max, min: rest.min, ...at })
+        else if (rest.t === 'free') b.push({ t: 'rest', d: OPEN, ...at, up: true })
       })
     }
   })

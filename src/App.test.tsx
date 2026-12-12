@@ -522,8 +522,12 @@ it('стороны: под названием «Левая рука», пото�
   act(() => vi.advanceTimersByTime(20_000))
   expect([block(), sub()]).toEqual(['Lunge', 'Попеременно'])
   expect(document.querySelector('.lreps')!.textContent).toBe('21повторение')
+  // Раунд — упражнение блока, цикл — блок.
+  const stat = (k: string) => document.querySelector(`.lstat.${k}`)!.textContent
+  expect([stat('round'), stat('cycle')]).toEqual(['2/3', '1/1'])
   fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
   expect([block(), sub()]).toEqual(['Kick', 'Левая нога'])
+  expect([stat('round'), stat('cycle')]).toEqual(['3/3', '1/1'])
   expect(document.querySelector('.lreps')!.textContent).toBe('3повторения')
 })
 

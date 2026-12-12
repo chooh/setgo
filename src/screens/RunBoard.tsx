@@ -22,6 +22,7 @@ import { isBeat, type RunView } from './runView'
  * Секундомер показывает прошедшее время, без предела у него нет «Осталось» и заливки.
  * «Осталось» нет и пока впереди есть секундомер без предела (повторения в тренировке по тексту).
  * В основном блоке AMRAP и For Time «вперёд» — «Стоп» (к итогу), раундов и циклов у них нет.
+ * В тренировке по тексту раунд — номер упражнения в блоке формата, цикл — номер блока.
  *
  * В тренировке по тексту вместо «Работа» — название упражнения, под ним мелко сторона
  * («Left Side», «Right Arm») или «Попеременно». На повторениях вместо отсчёта — их число:
@@ -33,7 +34,10 @@ export function RunBoard(v: RunView) {
   const cur = v.blocks[v.idx]!
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
-  const intervals = settings.mode === 'intervals'
+  // Раунды и циклы — у интервалов и у тренировки по тексту (упражнение блока и блок).
+  const stats = settings.mode === 'intervals' || settings.mode === 'workout'
+  const rounds = cur.rn ?? settings.rounds
+  const cycles = cur.cn ?? settings.cycles
   const result = isResultBlock(settings.mode, v.blocks, v.idx)
   // Впереди повторения или отдых «сколько нужно» — сколько осталось, неизвестно.
   const open = !knownRemaining(v.blocks, v.idx)
@@ -109,11 +113,11 @@ export function RunBoard(v: RunView) {
         {v.hints}
       </div>
 
-      <div className={'lbar' + (intervals ? '' : ' solo')}>
-        {intervals && (
-          <div className="lstat round" aria-label={t.roundOf(cur.r, settings.rounds)}>
+      <div className={'lbar' + (stats ? '' : ' solo')}>
+        {stats && (
+          <div className="lstat round" aria-label={t.roundOf(cur.r, rounds)}>
             {cur.r}
-            <small>/{settings.rounds}</small>
+            <small>/{rounds}</small>
           </div>
         )}
         <div className="lup">{t.upNext}</div>
@@ -125,10 +129,10 @@ export function RunBoard(v: RunView) {
             {t.left} <Clock seconds={v.remaining} />
           </div>
         )}
-        {intervals && (
-          <div className="lstat cycle" aria-label={t.cycleOf(cur.c, settings.cycles)}>
+        {stats && (
+          <div className="lstat cycle" aria-label={t.cycleOf(cur.c, cycles)}>
             {cur.c}
-            <small>/{settings.cycles}</small>
+            <small>/{cycles}</small>
           </div>
         )}
       </div>
