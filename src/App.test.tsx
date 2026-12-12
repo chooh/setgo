@@ -467,12 +467,21 @@ it('введённое за пределом встаёт на предел, с�
 })
 
 it('«Свободный»: текст вместо настроек, с ошибками «Начать» недоступна, на табло — названия упражнений', () => {
+  // Пустой текст в хранилище (так сохраняла прошлая версия) — пример.
+  localStorage.setItem('setgo-settings', JSON.stringify({ workout: '' }))
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Свободный' }))
-  const text = screen.getByRole('textbox', { name: 'Текст тренировки' })
+  const text = screen.getByRole('textbox', { name: 'Текст тренировки' }) as HTMLTextAreaElement
   const start = screen.getByRole('button', { name: 'Начать' }) as HTMLButtonElement
   expect(screen.queryByRole('textbox', { name: 'Работа' })).toBeNull()
-  expect(start.disabled).toBe(true) // пустое поле — без сообщений об ошибках
+  // Сразу пример, который можно начать.
+  expect(text.value).toContain('- 00:40 Plank')
+  expect(start.disabled).toBe(false)
+
+  // Пустое поле — подсказка словами, без сообщений об ошибках, «Начать» недоступна.
+  fireEvent.change(text, { target: { value: '' } })
+  expect(text.placeholder).toBe('Вставьте сюда текст тренировки в формате SetGo')
+  expect(start.disabled).toBe(true)
   expect(document.querySelector('.werrors')).toBeNull()
 
   fireEvent.change(text, { target: { value: '## A x2\n- 1:30 Plank' } })

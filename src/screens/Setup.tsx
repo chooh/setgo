@@ -161,17 +161,10 @@ function Preview({ blocks, open }: { blocks: Block[]; open: number }) {
   )
 }
 
-/** Пример формата в пустом поле. */
-const SAMPLE = `# Workout
-
-## A x3
-- 00:40 Plank
-- 15 Squats
-  rest: 01:00`
-
 /**
  * Текст тренировки в формате SetGo (см. workoutFormat.ts) и ошибки разбора под ним.
- * Пустое поле — без ошибок: там пример формата, а «Начать» и так недоступна.
+ * Пустое поле — без ошибок: там подсказка, а «Начать» и так недоступна. Подсказка —
+ * словами, а не примером формата: серый пример принимали за настоящий текст.
  */
 function WorkoutText({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT()
@@ -182,7 +175,7 @@ function WorkoutText({ value, onChange }: { value: string; onChange: (v: string)
       <textarea
         aria-label={t.workoutText}
         aria-invalid={errors.length > 0}
-        placeholder={SAMPLE}
+        placeholder={t.workoutHint}
         value={value}
         rows={10}
         spellCheck={false}

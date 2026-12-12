@@ -27,11 +27,11 @@ const MODES: readonly Mode[] = ['intervals', 'up', 'down', 'workout']
 /**
  * Настройки из хранилища: недостающие поля (запись старой версии) — по умолчанию,
  * неизвестный режим (запись более новой версии, испорченная запись) — интервалы.
- * Иначе экран настройки упал бы на FIELDS[mode].
+ * Иначе экран настройки упал бы на FIELDS[mode]. Пустой текст тренировки — тоже пример.
  */
 export function normalizeSettings(raw: Partial<Settings>): Settings {
   const s = { ...DEFAULTS, ...raw }
-  if (typeof s.workout !== 'string') s.workout = ''
+  if (typeof s.workout !== 'string' || !s.workout.trim()) s.workout = DEFAULTS.workout
   return MODES.includes(s.mode) ? s : { ...s, mode: 'intervals' }
 }
 
@@ -102,7 +102,15 @@ export const DEFAULTS: Settings = {
   cycleRest: 60,
   cap: 0,
   countdown: 600,
-  workout: '',
+  // Пример: «Свободный» сразу можно начать, а формат виден на деле.
+  workout: `# Workout
+
+## A x3
+- 00:40 Plank
+- 15 Squats
+  rest: 01:00
+- 00:20/side Side Plank
+  rest: 01:00`,
 }
 
 const PREP: Field = { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' }
