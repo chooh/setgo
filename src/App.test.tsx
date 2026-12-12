@@ -474,6 +474,7 @@ it('«Свободный»: текст вместо настроек, с оши�
   const text = screen.getByRole('textbox', { name: 'Текст тренировки' }) as HTMLTextAreaElement
   const start = screen.getByRole('button', { name: 'Начать' }) as HTMLButtonElement
   expect(screen.queryByRole('textbox', { name: 'Работа' })).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Подготовка' })).toBeNull() // она в тексте
   // Сразу пример, который можно начать.
   expect(text.value).toContain('- 00:40 Plank')
   expect(start.disabled).toBe(false)
@@ -488,7 +489,7 @@ it('«Свободный»: текст вместо настроек, с оши�
   expect(start.disabled).toBe(true)
   expect(screen.getByText('Строка 2: объём — повторения (15) или время мм:сс (00:50)')).toBeTruthy()
 
-  fireEvent.change(text, { target: { value: '## A x2\n- 00:30 Plank\n- 15 Squats\n  rest: 01:00' } })
+  fireEvent.change(text, { target: { value: 'prep: 00:10\n## A x2\n- 00:30 Plank\n- 15 Squats\n  rest: 01:00' } })
   expect(start.disabled).toBe(false)
   expect(document.querySelector('.werrors')).toBeNull()
   expect(JSON.parse(localStorage.getItem('setgo-settings')!)).toMatchObject({ mode: 'workout' })

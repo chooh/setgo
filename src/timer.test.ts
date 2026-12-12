@@ -73,8 +73,7 @@ describe('тренировка по тексту', () => {
   const blocks = build({
     ...DEFAULTS,
     mode: 'workout',
-    prep: 10,
-    workout: '## A\n- 10 Squats\n  rest: 01:00-01:30\n- 00:20 Plank',
+    workout: 'prep: 00:10\n## A\n- 10 Squats\n  rest: 01:00-01:30\n- 00:20 Plank',
   })
 
   it('повторения ждут «вперёд», отдых диапазоном сам переходит на максимуме', () => {

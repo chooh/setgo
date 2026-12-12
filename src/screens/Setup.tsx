@@ -85,18 +85,21 @@ export function Setup({ settings, onChange, onStart, sound, onSound, onUpdate }:
       {/* В тренировке по тексту повторения и отдых «сколько нужно» — как полминуты, а не десять минут. */}
       <Preview blocks={blocks} open={settings.mode === 'workout' ? 30 : OPEN_PREVIEW} />
 
-      <div className="fields">
-        {FIELDS[settings.mode].map(f => (
-          <FieldRow
-            key={f.k}
-            field={f}
-            value={settings[f.k]}
-            off={f.k === 'cycleRest' && settings.cycles < 2}
-            onStep={dir => change(f, dir)}
-            onSet={v => onChange(s => ({ ...s, [f.k]: v }))}
-          />
-        ))}
-      </div>
+      {/* У «Свободного» настроек нет: всё, и подготовка тоже, — в тексте. */}
+      {FIELDS[settings.mode].length > 0 && (
+        <div className="fields">
+          {FIELDS[settings.mode].map(f => (
+            <FieldRow
+              key={f.k}
+              field={f}
+              value={settings[f.k]}
+              off={f.k === 'cycleRest' && settings.cycles < 2}
+              onStep={dir => change(f, dir)}
+              onSet={v => onChange(s => ({ ...s, [f.k]: v }))}
+            />
+          ))}
+        </div>
+      )}
 
       {settings.mode === 'workout' && (
         <WorkoutText value={settings.workout} onChange={workout => onChange(s => ({ ...s, workout }))} />

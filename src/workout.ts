@@ -105,6 +105,8 @@ export const DEFAULTS: Settings = {
   // Пример: «Свободный» сразу можно начать, а формат виден на деле.
   workout: `# Workout
 
+prep: 00:10
+
 ## A x3
 - 00:40 Plank
 - 15 Squats
@@ -126,7 +128,8 @@ export const FIELDS: Record<Mode, Field[]> = {
   ],
   up: [PREP, { k: 'cap', type: 'time', min: 0, max: 3600, color: 'var(--work)', zeroIsOpen: true }],
   down: [PREP, { k: 'countdown', type: 'time', min: 5, max: 3600, color: 'var(--work)' }],
-  workout: [PREP],
+  // Подготовка — в самом тексте (prep: 00:10), настроек нет.
+  workout: [],
 }
 
 export type PresetId = 'tabata' | 'hiit' | 'boxing' | 'emom' | 'amrap' | 'fortime' | 'free'
@@ -163,15 +166,15 @@ export function fmt(seconds: number): string {
  * Разворачивает настройки в плоский список блоков. После последнего раунда цикла
  * идёт длинный отдых (или обычный, если длинный выключен); после последнего раунда
  * последнего цикла — ничего. У секундомера и таймера — подготовка и один блок работы.
- * Тренировка по тексту с ошибками — пустой список.
+ * Тренировка по тексту — со своей подготовкой из текста, с ошибками — пустой список.
  */
 export function build(s: Settings): Block[] {
-  const b: Block[] = []
-  if (s.prep > 0) b.push({ t: 'prep', d: s.prep, r: 1, c: 1 })
   if (s.mode === 'workout') {
     const parsed = parseWorkout(s.workout)
-    return parsed.ok ? [...b, ...expand(parsed.workout)] : []
+    return parsed.ok ? expand(parsed.workout) : []
   }
+  const b: Block[] = []
+  if (s.prep > 0) b.push({ t: 'prep', d: s.prep, r: 1, c: 1 })
   if (s.mode === 'up') return [...b, { t: 'work', d: s.cap || OPEN, r: 1, c: 1, up: true }]
   if (s.mode === 'down') return [...b, { t: 'work', d: s.countdown, r: 1, c: 1 }]
   for (let c = 1; c <= s.cycles; c++) {
@@ -189,12 +192,14 @@ export function build(s: Settings): Block[] {
 }
 
 /**
- * Тренировка по тексту — отрезками: раунды каждого блока, в раунде упражнения по порядку,
- * после упражнения его отдых. Упражнение на каждую сторону — два отрезка подряд, без паузы:
- * смена стороны — только сигнал перехода. Отдыха после самого последнего упражнения нет.
+ * Тренировка по тексту — отрезками: подготовка (если есть), раунды каждого блока, в раунде
+ * упражнения по порядку, после упражнения его отдых. Упражнение на каждую сторону — два
+ * отрезка подряд, без паузы: смена стороны — только сигнал перехода. Отдыха после самого
+ * последнего упражнения нет.
  */
 export function expand(w: Workout): Block[] {
   const b: Block[] = []
+  if (w.prep) b.push({ t: 'prep', d: w.prep, r: 1, c: 1 })
   w.sections.forEach((s, si) => {
     const c = si + 1
     for (let r = 1; r <= s.rounds; r++) {

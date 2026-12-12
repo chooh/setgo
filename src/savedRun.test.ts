@@ -48,7 +48,7 @@ it('неизвестный режим в записи — тренировка �
 })
 
 it('тренировка по тексту продолжается после перезапуска', () => {
-  const s: Settings = { ...DEFAULTS, mode: 'workout', prep: 10, workout: '## A x2\n- 15 Squats\n  rest: 00:30' }
+  const s: Settings = { ...DEFAULTS, mode: 'workout', workout: 'prep: 00:10\n## A x2\n- 15 Squats\n  rest: 00:30' }
   const t = new WorkoutTimer(build(s))
   t.start(0)
   saveRun(s, t)

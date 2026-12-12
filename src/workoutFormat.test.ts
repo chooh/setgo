@@ -207,6 +207,18 @@ Some intro text
     expect(errors('## A\n- 1:30 Plank\n  rest: 01:00\n  note')).toEqual([[2, 'badVolume']])
   })
 
+  it('подготовка — prep: мм:сс до первого блока, без строки — без подготовки', () => {
+    expect(ok('# W\n\nprep: 00:10\n\n## A\n- 10 Squats').prep).toBe(10)
+    expect(ok('prep: 00:10\n# W\n## A\n- 10 Squats')).toMatchObject({ title: 'W', prep: 10 })
+    expect(ok('Prep: 00:00\n## A\n- 10 Squats').prep).toBe(0)
+    expect(ok('## A\n- 10 Squats').prep).toBeUndefined()
+    expect(errors('prep: 0:10\n## A\n- 10 Squats')).toEqual([[1, 'badPrep']])
+    expect(errors('prep: 00:10\nprep: 00:20\n## A\n- 10 Squats')).toEqual([[2, 'duplicate']])
+    expect(errors('## A\n- 10 Squats\nprep: 00:10')).toEqual([[3, 'badPrep']])
+    // С отступом под упражнением — просто заметка.
+    expect(ok('## A\n- 10 Squats\n  prep: 00:10').sections[0]!.exercises[0]!.notes).toBe('prep: 00:10')
+  })
+
   it('строка с отступом не под упражнением', () => {
     expect(errors('# W\n  note\n## A\n  rest: 01:00\n- 10 Squats')).toEqual([
       [2, 'orphan'],

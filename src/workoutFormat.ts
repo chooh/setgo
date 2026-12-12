@@ -38,7 +38,8 @@ export type Exercise = {
 /** Блок формата (## A x3): упражнения по порядку — один раунд. */
 export type Section = { id: string; rounds: number; title?: string; exercises: Exercise[] }
 
-export type Workout = { title?: string; sections: Section[] }
+/** prep — подготовка перед первым упражнением, с; нет строки prep: — без подготовки. */
+export type Workout = { title?: string; prep?: number; sections: Section[] }
 
 export type ParseErrorCode =
   /** Строка не заголовок, не упражнение и не свойство с отступом. */
@@ -62,6 +63,8 @@ export type ParseErrorCode =
   | 'badTempo'
   | 'badRest'
   | 'badVideo'
+  /** prep: не мм:сс или после первого блока. */
+  | 'badPrep'
   /** Пустое значение свойства. */
   | 'emptyValue'
   /** Блок без упражнений. */
@@ -87,6 +90,7 @@ const EXERCISE = /^[-*]\s+(.*)$/
 const VOLUME = /^(\d+|\d{2}:\d{2})(\/side)?$/
 const TEMPO = /^(\d+|X)-(\d+|X)-(\d+|X)-(\d+|X)$/i
 const PROPERTY = /^(tempo|weight|rest|video)\s*:\s*(.*)$/i
+const PREP = /^prep\s*:\s*(.*)$/i
 
 type Key = 'tempo' | 'weight' | 'rest' | 'video'
 
@@ -169,6 +173,17 @@ export function parseWorkout(text: string): ParseResult {
     if (/^#\s/.test(line)) {
       if (workout.title !== undefined || workout.sections.length) return fail(n, 'badTitle')
       workout.title = line.slice(2).trim()
+      return
+    }
+
+    // Подготовка — свойство всей тренировки: до первого блока, без отступа.
+    const prep = PREP.exec(line)
+    if (prep) {
+      if (workout.sections.length || section) return fail(n, 'badPrep')
+      if (workout.prep !== undefined) return fail(n, 'duplicate')
+      const sec = parseTime(prep[1]!.trim())
+      if (sec === null) return fail(n, 'badPrep')
+      workout.prep = sec
       return
     }
 

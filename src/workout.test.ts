@@ -64,6 +64,7 @@ describe('stepped', () => {
 
 describe('тренировка по тексту', () => {
   const text = `# W
+prep: 00:10
 ## A x2
 - 00:20/side Iso Hold
 - 15 alt Lunge
@@ -75,7 +76,8 @@ describe('тренировка по тексту', () => {
   rest: free
 - 00:30 Plank
   rest: 01:00`
-  const blocks = build({ ...DEFAULTS, mode: 'workout', prep: 10, workout: text })
+  // Подготовка в настройках у тренировки по тексту не действует: только prep: в тексте.
+  const blocks = build({ ...DEFAULTS, mode: 'workout', prep: 30, workout: text })
 
   it('подготовка, раунды блоков, стороны подряд, отдых после упражнения, кроме самого последнего', () => {
     expect(blocks.map(b => [b.t, b.d, b.r, b.c, b.ex?.name, b.ex?.side])).toEqual([

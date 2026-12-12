@@ -612,7 +612,7 @@ button:focus-visible {
   cursor: default;
 }
 /* Текст тренировки («Свободный»): моноширинный — видны отступы свойств. */
-.wtext {
+.fields + .wtext {
   margin-top: 12px;
 }
 .wtext textarea {
