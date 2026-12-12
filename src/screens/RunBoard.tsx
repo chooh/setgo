@@ -22,7 +22,8 @@ import { isBeat, type RunView } from './runView'
  * Секундомер показывает прошедшее время, без предела у него нет «Осталось» и заливки.
  * «Осталось» нет и пока впереди есть секундомер без предела (повторения в тренировке по тексту).
  * В основном блоке AMRAP и For Time «вперёд» — «Стоп» (к итогу), раундов и циклов у них нет.
- * В тренировке по тексту раунд — номер упражнения в блоке формата, цикл — номер блока.
+ * В тренировке по тексту раунд — раунд блока формата (x3), цикл — блок буквами, как в тексте:
+ * «B/C» — блок B, последний — C.
  *
  * В тренировке по тексту вместо «Работа» — название упражнения, под ним мелко сторона
  * («Left Side», «Right Arm») или «Попеременно». На повторениях вместо отсчёта — их число:
@@ -34,7 +35,7 @@ export function RunBoard(v: RunView) {
   const cur = v.blocks[v.idx]!
   const next = v.blocks[v.idx + 1]
   const beat = isBeat(v)
-  // Раунды и циклы — у интервалов и у тренировки по тексту (упражнение блока и блок).
+  // Раунды и циклы — у интервалов и у тренировки по тексту (раунд блока и блок буквами).
   const stats = settings.mode === 'intervals' || settings.mode === 'workout'
   const rounds = cur.rn ?? settings.rounds
   const cycles = cur.cn ?? settings.cycles
@@ -131,8 +132,8 @@ export function RunBoard(v: RunView) {
         )}
         {stats && (
           <div className="lstat cycle" aria-label={t.cycleOf(cur.c, cycles)}>
-            {cur.c}
-            <small>/{cycles}</small>
+            {cur.ids?.[0] ?? cur.c}
+            <small>/{cur.ids?.[1] ?? cycles}</small>
           </div>
         )}
       </div>

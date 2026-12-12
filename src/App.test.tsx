@@ -522,12 +522,8 @@ it('стороны: под названием «Левая рука», пото�
   act(() => vi.advanceTimersByTime(20_000))
   expect([block(), sub()]).toEqual(['Lunge', 'Попеременно'])
   expect(document.querySelector('.lreps')!.textContent).toBe('21повторение')
-  // Раунд — упражнение блока, цикл — блок.
-  const stat = (k: string) => document.querySelector(`.lstat.${k}`)!.textContent
-  expect([stat('round'), stat('cycle')]).toEqual(['2/3', '1/1'])
   fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
   expect([block(), sub()]).toEqual(['Kick', 'Левая нога'])
-  expect([stat('round'), stat('cycle')]).toEqual(['3/3', '1/1'])
   expect(document.querySelector('.lreps')!.textContent).toBe('3повторения')
 })
 
@@ -544,4 +540,23 @@ it('For Time: ноль в лимите — без предела', () => {
   expect(cap.value).toBe('00:00')
   fireEvent.blur(cap)
   expect(cap.value).toBe('∞')
+})
+
+it('«Свободный»: синий — раунд блока (x2), жёлтый — блок буквами из последней', () => {
+  localStorage.setItem(
+    'setgo-settings',
+    JSON.stringify({ mode: 'workout', workout: '## A x2\n- 10 Squats\n- 5 Jumps\n## B\n- 8 Rows' }),
+  )
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const stats = () => [...document.querySelectorAll('.lstat')].map(e => e.textContent)
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Следующий блок' }))
+  expect([block(), ...stats()]).toEqual(['Squats', '1/2', 'A/B'])
+  next()
+  expect([block(), ...stats()]).toEqual(['Jumps', '1/2', 'A/B'])
+  next()
+  expect([block(), ...stats()]).toEqual(['Squats', '2/2', 'A/B'])
+  next()
+  next()
+  expect([block(), ...stats()]).toEqual(['Rows', '1/1', 'B/B'])
 })
