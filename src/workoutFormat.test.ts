@@ -146,6 +146,54 @@ describe('parseWorkout', () => {
     expect(e).toMatchObject({ weight: 'bodyweight', video: 'https://example.com/v', notes: 'CHECK: per side or total?' })
   })
 
+  it('свойства и заметки вложенным списком, ключи жирным, темп с пробелами', () => {
+    const e = ok(`## A
+- 15 Push Ups
+  - **rest:** 00:30
+  - **weight:** 35kg
+  - tempo: 0 - X - 4 - 0
+  - Rest as long as you need to do push ups.`).sections[0]!.exercises[0]!
+    expect(e).toEqual({
+      name: 'Push Ups',
+      volume: { reps: 15 },
+      sides: 'none',
+      rest: { t: 'fixed', sec: 30 },
+      weight: '35kg',
+      tempo: '0-X-4-0',
+      notes: 'Rest as long as you need to do push ups.',
+    })
+  })
+
+  it('маркер списка — любой из -, * и +; жирный ключ — и **rest**:', () => {
+    const w = ok(`**prep:** 00:05
+## A
+* 10 Squats
+  + **rest**: free
+  * Keep the back straight.
++ 00:30 Plank
+  - video: https://example.com/p`)
+    expect(w.prep).toBe(5)
+    expect(w.sections[0]!.exercises).toMatchObject([
+      { name: 'Squats', rest: { t: 'free' }, notes: 'Keep the back straight.' },
+      { name: 'Plank', video: 'https://example.com/p' },
+    ])
+  })
+
+  it('заметки: каждый пункт — своя строка, строка без маркера под пунктом — его перенос', () => {
+    const notes = (body: string) => ok(`## A\n- 10 Squats\n${body}`).sections[0]!.exercises[0]!.notes
+    expect(notes('  - First note,\n    wrapped.\n  - Second note.')).toBe('First note, wrapped.\nSecond note.')
+    // Старый вид, без маркеров: строки как были.
+    expect(notes('  First line,\n  second line.')).toBe('First line,\nsecond line.')
+  })
+
+  it('свойства во вложенном списке проверяются так же', () => {
+    expect(errors('## A\n- 10 Squats\n  - **tempo:** slow\n  - rest: 2 min\n  - **rest:** 01:00')).toEqual([
+      [3, 'badTempo'],
+      [4, 'badRest'],
+      [5, 'duplicate'],
+    ])
+  })
+
   it('на каждую сторону — /side, /arm, /leg; с alt нельзя', () => {
     const e = (v: string) => ok(`## A\n- ${v} Plank`).sections[0]!.exercises[0]!
     expect(e('00:30/arm')).toMatchObject({ sides: 'each', limb: 'arm', volume: { sec: 30 } })

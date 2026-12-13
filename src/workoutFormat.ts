@@ -5,9 +5,13 @@
  *   ## A x3 — Название блока
  *   - 00:20/side Split Squat Iso Hold      (а ещё /arm и /leg)
  *   - 20 alt Kneel to Squat
- *     tempo: 2-0-2-0
- *     rest: 01:30-02:00
- *     Остальные строки с отступом — заметка тренера.
+ *     - tempo: 2-0-2-0
+ *     - **rest:** 01:30-02:00
+ *     - Остальные пункты под упражнением — заметки тренера.
+ *
+ * Свойства и заметки — вложенным списком: после рендера Markdown каждое на своей строке
+ * (строки с отступом без маркера Markdown склеивает в абзац; их парсер тоже понимает).
+ * Маркер списка — любой из -, *, +; ключ можно выделить жирным.
  *
  * Разбор строгий: всё, что не по формату, — ошибка с номером строки. Текст обычно пишет
  * нейросеть из программы тренера, и молча проглоченная строка — потерянное упражнение.
@@ -91,11 +95,13 @@ export function parseTime(s: string): number | null {
 }
 
 const SECTION = /^##\s+([A-Za-z])(?:\s+[xX×](\d+))?(?:\s+[—–-]\s*(.*))?$/
-const EXERCISE = /^[-*]\s+(.*)$/
+/** Пункт списка: упражнение, а с отступом — свойство или заметка. */
+const ITEM = /^[-*+]\s+(.*)$/
 const VOLUME = /^(\d+|\d{2}:\d{2})(?:\/(side|arm|leg))?$/i
-const TEMPO = /^(\d+|X)-(\d+|X)-(\d+|X)-(\d+|X)$/i
-const PROPERTY = /^(tempo|weight|rest|video)\s*:\s*(.*)$/i
-const PREP = /^prep\s*:\s*(.*)$/i
+const TEMPO = /^(\d+|X)\s*-\s*(\d+|X)\s*-\s*(\d+|X)\s*-\s*(\d+|X)$/i
+// «ключ: значение»; ключ можно выделить жирным: **rest:** 02:00 или **rest**: 02:00.
+const PROPERTY = /^(?:\*\*)?(tempo|weight|rest|video)(?:\*\*\s*:|\s*:(?:\*\*)?)\s*(.*)$/i
+const PREP = /^(?:\*\*)?prep(?:\*\*\s*:|\s*:(?:\*\*)?)\s*(.*)$/i
 
 type Key = 'tempo' | 'weight' | 'rest' | 'video'
 
@@ -109,6 +115,8 @@ export function parseWorkout(text: string): ParseResult {
   const filled = new Set<Section>()
   let exercise: Exercise | undefined
   let notes: string[] = []
+  /** Последняя заметка — пункт списка: строка без маркера под ней — её перенос. */
+  let noteItem = false
   const seen = new Set<Key>()
   /** Строка упражнения с ошибкой: её свойства пропускаем, ошибка уже есть. */
   let broken = false
@@ -118,6 +126,7 @@ export function parseWorkout(text: string): ParseResult {
     if (exercise && notes.length) exercise.notes = notes.join('\n')
     exercise = undefined
     notes = []
+    noteItem = false
     seen.clear()
     broken = false
   }
@@ -132,12 +141,18 @@ export function parseWorkout(text: string): ParseResult {
     if (/^\s/.test(line)) {
       if (broken) return
       if (!exercise) return fail(n, 'orphan')
-      const body = line.trim()
+      const item = ITEM.exec(line.trim())
+      const body = item ? item[1]!.trim() : line.trim()
       const prop = PROPERTY.exec(body)
       if (!prop) {
-        notes.push(body)
+        if (!item && noteItem) notes[notes.length - 1] += ' ' + body
+        else {
+          notes.push(body)
+          noteItem = !!item
+        }
         return
       }
+      noteItem = false
       const key = prop[1]!.toLowerCase() as Key
       const value = prop[2]!.trim()
       if (seen.has(key)) return fail(n, 'duplicate')
@@ -149,7 +164,7 @@ export function parseWorkout(text: string): ParseResult {
         exercise.rest = rest
       } else if (key === 'tempo') {
         if (!TEMPO.test(value)) return fail(n, 'badTempo')
-        exercise.tempo = value.toUpperCase()
+        exercise.tempo = value.replace(/\s+/g, '').toUpperCase()
       } else if (key === 'video') {
         if (!/^https?:\/\/\S+$/.test(value)) return fail(n, 'badVideo')
         exercise.video = value
@@ -192,7 +207,7 @@ export function parseWorkout(text: string): ParseResult {
       return
     }
 
-    const item = EXERCISE.exec(line)
+    const item = ITEM.exec(line)
     if (!item) return fail(n, 'unexpected')
     broken = true
     if (!section) return fail(n, 'noSection')

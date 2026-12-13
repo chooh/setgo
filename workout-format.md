@@ -82,7 +82,7 @@ A countdown before the first exercise, written as `mm:ss`. One `prep:` line, not
 - <volume>[/side|/arm|/leg] [alt] <Exercise Name>
 ```
 
-One list line per exercise. It starts with the volume, followed by the name.
+One list line per exercise, with any list marker: `-`, `*` or `+`. It starts with the volume, followed by the name.
 
 | Volume | Meaning |
 |---|---|
@@ -105,16 +105,20 @@ Rules:
 
 ### Exercise properties
 
-Indented lines (2 spaces) directly under an exercise belong to it.
+A nested list (2 spaces, then a list marker) directly under an exercise belongs to it: one item per property or note. After Markdown rendering each item stays on its own line.
 
 ```markdown
 - 20 alt Low Switch Landmine Cossack Squat
-  tempo: 2-0-2-0
-  weight: 3 kg
-  rest: 02:00
-  video: https://example.com/video
-  Any other indented line is a coach's note.
+  - tempo: 2-0-2-0
+  - weight: 3 kg
+  - rest: 02:00
+  - video: https://example.com/video
+  - Any other item is a coach's note.
 ```
+
+- Any list marker works: `-`, `*` or `+`.
+- A key may be bold: `**rest:** 02:00`.
+- A long note can wrap: indent the next line by 4 spaces, with no marker. It stays part of the same note.
 
 | Key | Format | Meaning |
 |---|---|---|
@@ -122,7 +126,7 @@ Indented lines (2 spaces) directly under an exercise belong to it.
 | `weight:` | Free text, e.g. `3 kg`, `2 × 3 kg`, `bodyweight` | Load. |
 | `rest:` | See below | Rest **after** this exercise. |
 | `video:` | URL | Demo video. |
-| *(any other indented line)* | Free text | Coach's notes. Several lines join into one note. |
+| *(any other item)* | Free text | Coach's note. Each item is one line of the notes. |
 
 ### Rest values
 
@@ -151,9 +155,9 @@ Indented lines (2 spaces) directly under an exercise belong to it.
 ```markdown
 ## C x1 — AMRAP 2 min
 - 02:00 Caterpillar + Push-up Ladder
-  rest: 01:00
-  Caterpillar + 1 push-up, then caterpillar + 2, then + 3,
-  and keep adding 1 until 2 minutes are up.
+  - rest: 01:00
+  - Caterpillar + 1 push-up, then caterpillar + 2, then + 3,
+    and keep adding 1 until 2 minutes are up.
 ```
 
 **Exercise done for reps with no tempo**: just give the reps. The user taps **Done** when finished.
@@ -194,7 +198,7 @@ Typical source text (Russian coaching platform export) and how to map it:
 - Write the output in English, including notes (translate the coach's instructions).
 - Keep exercise names as the coach wrote them.
 - If a prescription appears twice (e.g. `3 × 15 пвт` and `3 × 15 пвт @ 3 кг`), use the more specific line.
-- If something is ambiguous, such as whether a number is per side or total, make the most reasonable choice. Then add a note line starting with `CHECK:` that explains the doubt.
+- If something is ambiguous, such as whether a number is per side or total, make the most reasonable choice. Then add a note item starting with `CHECK:` that explains the doubt.
 - Output only the Markdown workout, nothing else.
 
 ---
@@ -214,24 +218,24 @@ prep: 00:10
 - 20 Scap Push-up
 - 00:20 Plank
 - 15 V-ups
-  rest: free
-  Rest as long as you need to do the planks and V-ups unbroken.
+  - rest: free
+  - Rest as long as you need to do the planks and V-ups unbroken.
 
 ## B x3
 - 20 alt Low Switch Landmine Cossack Squat
-  tempo: 2-0-2-0
-  No barbell. 1 side = 1 rep.
+  - tempo: 2-0-2-0
+  - No barbell. 1 side = 1 rep.
 - 00:30/arm Single Arm Plank
-  rest: 02:00
+  - rest: 02:00
 
 ## C x3
 - 10 alt Archer Push-up
-  tempo: 2-0-X-0
-  10 total, alternating sides.
+  - tempo: 2-0-X-0
+  - 10 total, alternating sides.
 - 20 Air Squats Knee Banded
-  tempo: 2-0-2-0
+  - tempo: 2-0-2-0
 - 10 In-Out Squat Jump
-  rest: 02:00-02:30
+  - rest: 02:00-02:30
 ```
 
 ### Example 2
@@ -245,18 +249,18 @@ prep: 00:10
 - 00:50 Deadbug
 - 15/side Side Plank Raise
 - 00:50 Wall Sit Heel Raise
-  rest: 01:30-02:00
+  - rest: 01:30-02:00
 
 ## B x3
 - 20 alt Kneel to Squat
-  Legs alternate, 20 total.
+  - Legs alternate, 20 total.
 - 15/side Side Plank Powell Raise
-  weight: 3 kg
-  rest: 02:00
+  - weight: 3 kg
+  - rest: 02:00
 
 ## C x1 — AMRAP 2 min
 - 02:00 Caterpillar + Push-up Ladder
-  rest: 01:00
-  Caterpillar + 1 push-up, then caterpillar + 2, then + 3,
-  and keep adding 1 until 02:00 is up.
+  - rest: 01:00
+  - Caterpillar + 1 push-up, then caterpillar + 2, then + 3,
+    and keep adding 1 until 02:00 is up.
 ```

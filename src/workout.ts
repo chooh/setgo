@@ -126,9 +126,9 @@ prep: 00:10
 ## A x3
 - 00:40 Plank
 - 15 Squats
-  rest: 01:00
+  - rest: 01:00
 - 00:20/side Side Plank
-  rest: 01:00`,
+  - rest: 01:00`,
 }
 
 const PREP: Field = { k: 'prep', type: 'time', min: 0, max: 120, color: 'var(--prep)' }
