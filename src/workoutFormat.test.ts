@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseTime, parseWorkout, type ParseErrorCode, type Workout } from './workoutFormat'
 
-// Примеры из SetGo-workout-format.md.
+// Примеры из workout-format.md.
 const EXAMPLE_1 = `# Workout 1
 
 ## A x3 — For quality

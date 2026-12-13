@@ -18,6 +18,8 @@ export type Dict = {
   workoutText: string
   /** Подсказка в пустом поле. */
   workoutHint: string
+  /** Ссылка на описание формата над полем. */
+  formatGuide: string
   /** Ошибка разбора текста: строка с единицы, 0 — ошибка всего текста. */
   errorAt: (line: number, message: string) => string
   parseErrors: Record<ParseErrorCode, string>
@@ -103,6 +105,7 @@ const ru: Dict = {
   blocksTotal: n => `Всего блоков: ${n}`,
   workoutText: 'Текст тренировки',
   workoutHint: 'Вставьте сюда текст тренировки в формате SetGo',
+  formatGuide: 'Описание формата',
   errorAt: (n, m) => (n ? `Строка ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'не заголовок и не упражнение',
@@ -197,6 +200,7 @@ const en: Dict = {
   blocksTotal: n => `Total blocks: ${n}`,
   workoutText: 'Workout text',
   workoutHint: 'Paste your workout in SetGo format here',
+  formatGuide: 'Format guide',
   errorAt: (n, m) => (n ? `Line ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'not a heading or an exercise',
@@ -291,6 +295,7 @@ const ro: Dict = {
   blocksTotal: n => `Total blocuri: ${n}`,
   workoutText: 'Textul antrenamentului',
   workoutHint: 'Lipește aici antrenamentul în formatul SetGo',
+  formatGuide: 'Descrierea formatului',
   errorAt: (n, m) => (n ? `Rândul ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'nu e nici titlu, nici exercițiu',
@@ -385,6 +390,7 @@ const de: Dict = {
   blocksTotal: n => `Blöcke gesamt: ${n}`,
   workoutText: 'Trainingstext',
   workoutHint: 'Training im SetGo-Format hier einfügen',
+  formatGuide: 'Formatbeschreibung',
   errorAt: (n, m) => (n ? `Zeile ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'weder Überschrift noch Übung',
@@ -479,6 +485,7 @@ const es: Dict = {
   blocksTotal: n => `Bloques en total: ${n}`,
   workoutText: 'Texto del entrenamiento',
   workoutHint: 'Pega aquí el entrenamiento en formato SetGo',
+  formatGuide: 'Descripción del formato',
   errorAt: (n, m) => (n ? `Línea ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'no es un encabezado ni un ejercicio',
@@ -574,6 +581,7 @@ const fr: Dict = {
   blocksTotal: n => `Blocs au total : ${n}`,
   workoutText: 'Texte de la séance',
   workoutHint: 'Collez ici la séance au format SetGo',
+  formatGuide: 'Description du format',
   errorAt: (n, m) => (n ? `Ligne ${n} : ${m}` : m),
   parseErrors: {
     unexpected: 'ni un titre ni un exercice',
@@ -668,6 +676,7 @@ const it: Dict = {
   blocksTotal: n => `Blocchi totali: ${n}`,
   workoutText: 'Testo dell’allenamento',
   workoutHint: 'Incolla qui l’allenamento in formato SetGo',
+  formatGuide: 'Descrizione del formato',
   errorAt: (n, m) => (n ? `Riga ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'né un titolo né un esercizio',
@@ -762,6 +771,7 @@ const pl: Dict = {
   blocksTotal: n => `Bloków łącznie: ${n}`,
   workoutText: 'Tekst treningu',
   workoutHint: 'Wklej tutaj trening w formacie SetGo',
+  formatGuide: 'Opis formatu',
   errorAt: (n, m) => (n ? `Wiersz ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'ani nagłówek, ani ćwiczenie',
@@ -856,6 +866,7 @@ const uk: Dict = {
   blocksTotal: n => `Усього блоків: ${n}`,
   workoutText: 'Текст тренування',
   workoutHint: 'Вставте сюди текст тренування у форматі SetGo',
+  formatGuide: 'Опис формату',
   errorAt: (n, m) => (n ? `Рядок ${n}: ${m}` : m),
   parseErrors: {
     unexpected: 'не заголовок і не вправа',

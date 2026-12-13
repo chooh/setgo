@@ -164,8 +164,12 @@ function Preview({ blocks, open }: { blocks: Block[]; open: number }) {
   )
 }
 
+/** Описание формата (workout-format.md в репозитории): по нему пишут тренировку и просят нейросеть. */
+const FORMAT_GUIDE = 'https://github.com/chooh/setgo/blob/main/workout-format.md'
+
 /**
- * Текст тренировки в формате SetGo (см. workoutFormat.ts) и ошибки разбора под ним.
+ * Текст тренировки в формате SetGo (см. workoutFormat.ts) и ошибки разбора под ним,
+ * над полем — ссылка на описание формата.
  * Пустое поле — без ошибок: там подсказка, а «Начать» и так недоступна. Подсказка —
  * словами, а не примером формата: серый пример принимали за настоящий текст.
  */
@@ -175,6 +179,9 @@ function WorkoutText({ value, onChange }: { value: string; onChange: (v: string)
   const errors = parsed.ok || !value.trim() ? [] : parsed.errors
   return (
     <div className="wtext">
+      <a className="wguide" href={FORMAT_GUIDE} target="_blank" rel="noopener noreferrer">
+        {t.formatGuide} <span aria-hidden="true">↗</span>
+      </a>
       <textarea
         aria-label={t.workoutText}
         aria-invalid={errors.length > 0}

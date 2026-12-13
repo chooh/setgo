@@ -475,6 +475,10 @@ it('«Свободный»: текст вместо настроек, с оши�
   const start = screen.getByRole('button', { name: 'Начать' }) as HTMLButtonElement
   expect(screen.queryByRole('textbox', { name: 'Работа' })).toBeNull()
   expect(screen.queryByRole('textbox', { name: 'Подготовка' })).toBeNull() // она в тексте
+  // Над полем — ссылка на описание формата, в новой вкладке.
+  const guide = screen.getByRole('link', { name: 'Описание формата' }) as HTMLAnchorElement
+  expect(guide.href).toBe('https://github.com/chooh/setgo/blob/main/workout-format.md')
+  expect(guide.target).toBe('_blank')
   // Сразу пример, который можно начать.
   expect(text.value).toContain('- 00:40 Plank')
   expect(start.disabled).toBe(false)

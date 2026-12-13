@@ -615,6 +615,21 @@ button:focus-visible {
 .fields + .wtext {
   margin-top: 12px;
 }
+/* Ссылка на описание формата над полем. Цвет текста с подчёркиванием: зелёный на светлом фоне читается хуже. */
+.wguide {
+  display: inline-block;
+  margin: 0 4px 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wguide:focus-visible {
+  outline: 3px solid var(--stat-1);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .wtext textarea {
   display: block;
   width: 100%;

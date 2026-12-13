@@ -1,5 +1,5 @@
 /**
- * Текстовый формат тренировки (Markdown), см. SetGo-workout-format.md:
+ * Текстовый формат тренировки (Markdown), см. workout-format.md:
  *
  *   # Название
  *   ## A x3 — Название блока
