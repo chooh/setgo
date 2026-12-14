@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { useT } from '../i18n'
-import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
+import { changeBeep, changeVoice, countVoice, ensureAudio, useAudioStatus } from '../sound'
 import { WorkoutTimer, resultSeconds } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import { isResultBlock, type Settings } from '../workout'
@@ -62,7 +62,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         return
       }
       if (changed) {
-        changeBeep()
+        changeVoice(timer.current.t)
         lastBeep.current = null
         fill.restart()
       }
@@ -77,7 +77,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
       const sec = Math.ceil(timer.untilSignal(now) / 1000)
       if (sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
         lastBeep.current = sec
-        countBeep()
+        countVoice(sec)
       }
       sync(now)
     }

@@ -54,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const [type, l, o] of added.splice(0)) document.removeEventListener(type, l, o)
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -212,4 +213,53 @@ it('режим звука выбирает аудиосессию iOS', async ()
   expect(session.type).toBe('ambient')
   setSoundMode('off')
   expect(session.type).toBe('ambient')
+})
+
+/** Речь браузера: запоминает сказанное. */
+function stubSpeech() {
+  const said: string[] = []
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      volume = 1
+      constructor(public text: string) {}
+    },
+  )
+  vi.stubGlobal('speechSynthesis', {
+    getVoices: () => [],
+    cancel: vi.fn(),
+    speak: (u: { text: string }) => said.push(u.text),
+  })
+  return said
+}
+
+it('отсчёт и начало блока — голосом: «3, 2, 1» и «Work» или «Rest»', async () => {
+  const said = stubSpeech()
+  const { countVoice, changeVoice } = await import('./sound')
+  ;[3, 2, 1].forEach(countVoice)
+  changeVoice('work')
+  changeVoice('rest')
+  changeVoice('long')
+  changeVoice('prep') // у подготовки слова нет — обычный сигнал
+  expect(said).toEqual(['3', '2', '1', 'Work', 'Rest', 'Rest'])
+})
+
+it('без звука голос молчит', async () => {
+  const said = stubSpeech()
+  const { countVoice, changeVoice, setSoundMode } = await import('./sound')
+  setSoundMode('off')
+  countVoice(3)
+  changeVoice('work')
+  expect(said).toEqual([])
+})
+
+it('речь будится тапом один раз, после фона — снова', async () => {
+  const said = stubSpeech()
+  await load()
+  tap()
+  tap()
+  expect(said).toEqual([''])
+  background()
+  tap()
+  expect(said).toEqual(['', ''])
 })

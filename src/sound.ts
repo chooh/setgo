@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { BlockType } from './workout'
 
 /**
  * Сигналы через Web Audio.
@@ -100,6 +101,7 @@ function renew(Ctx: typeof AudioContext, old: AudioContext) {
 
 /** tap — жест точно засчитан браузером (click): можно заменить онемевший после фона контекст. */
 function wake(tap: boolean) {
+  if (tap) wakeSpeech()
   const Ctx = audioCtor()
   if (!Ctx) return
   if (tap && stale) {
@@ -150,9 +152,59 @@ document.addEventListener('click', () => wake(true), { capture: true, passive: t
 // После возврата в приложение Safari иногда разрешает resume() и без жеста — пробуем.
 // А на первом тапе всё равно заменим контекст: он мог остаться «running», но немым.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') stale = true
+  if (document.visibilityState === 'hidden') {
+    stale = true
+    speechAwake = false
+  }
   else if (ac && ac.state !== 'running') void ac.resume().catch(() => {})
 })
+
+/**
+ * Голос через Web Speech API: системный английский голос, ничего не скачивается.
+ * Как и AudioContext, на iOS речь заработает, только если первую фразу сказать в жесте
+ * пользователя, — поэтому на тапе говорим пустую фразу. После фона — снова.
+ */
+const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
+let speechAwake = false
+let voice: SpeechSynthesisVoice | null = null
+
+function pickVoice() {
+  const vs = synth?.getVoices() ?? []
+  const en = vs.filter(v => /^en/i.test(v.lang))
+  voice = en.find(v => v.localService && /^en-US/i.test(v.lang)) ?? en.find(v => v.localService) ?? en[0] ?? null
+}
+if (synth) {
+  pickVoice()
+  synth.addEventListener?.('voiceschanged', pickVoice)
+}
+
+function wakeSpeech() {
+  if (!synth || speechAwake) return
+  speechAwake = true
+  try {
+    const u = new SpeechSynthesisUtterance('')
+    u.volume = 0
+    synth.speak(u)
+  } catch {
+    /* не поддерживается */
+  }
+}
+
+/** Сказать фразу, оборвав предыдущую. false — речи нет, нужен обычный сигнал. */
+function say(text: string): boolean {
+  if (!synth) return false
+  try {
+    synth.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    if (voice) u.voice = voice
+    u.lang = voice?.lang ?? 'en-US'
+    u.rate = 1.1
+    synth.speak(u)
+    return true
+  } catch {
+    return false
+  }
+}
 
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {
   if (mode === 'off' || !ac) return
@@ -190,6 +242,22 @@ export function countBeep() {
 
 export function changeBeep() {
   tone(1320, 0.55, 0, 0.45)
+  vibrate(250)
+}
+
+/** Отсчёт голосом: «3», «2», «1». Без речи — обычный сигнал. */
+export function countVoice(sec: number) {
+  if (mode === 'off' || !say(String(sec))) return countBeep()
+  vibrate(70)
+}
+
+/**
+ * Начало блока голосом: «Work» или «Rest». Писк здесь не нужен — он заглушил бы слово.
+ * Без речи и на блоках без названия (подготовка) — обычный сигнал.
+ */
+export function changeVoice(t: BlockType) {
+  const word = t === 'work' ? 'Work' : t === 'rest' || t === 'long' ? 'Rest' : null
+  if (mode === 'off' || !word || !say(word)) return changeBeep()
   vibrate(250)
 }
 
