@@ -215,26 +215,37 @@ it('режим звука выбирает аудиосессию iOS', async ()
   expect(session.type).toBe('ambient')
 })
 
-/** Речь браузера: запоминает сказанное. */
+type FakeUtterance = { text: string; onend: (() => void) | null }
+
+/** Речь браузера: said — сказанное, synth.last — последняя фраза, чтобы «договорить» её. */
 function stubSpeech() {
   const said: string[] = []
+  const synth = {
+    speaking: false,
+    pending: false,
+    last: null as FakeUtterance | null,
+    getVoices: () => [],
+    cancel: vi.fn(),
+    speak: (u: FakeUtterance) => {
+      said.push(u.text)
+      synth.last = u
+    },
+  }
   vi.stubGlobal(
     'SpeechSynthesisUtterance',
     class {
       volume = 1
+      onend: (() => void) | null = null
+      onerror: (() => void) | null = null
       constructor(public text: string) {}
     },
   )
-  vi.stubGlobal('speechSynthesis', {
-    getVoices: () => [],
-    cancel: vi.fn(),
-    speak: (u: { text: string }) => said.push(u.text),
-  })
-  return said
+  vi.stubGlobal('speechSynthesis', synth)
+  return { said, synth }
 }
 
 it('отсчёт и начало блока — голосом: «3, 2, 1» и «Work» или «Rest»', async () => {
-  const said = stubSpeech()
+  const { said } = stubSpeech()
   const { countVoice, changeVoice } = await import('./sound')
   ;[3, 2, 1].forEach(countVoice)
   changeVoice('work')
@@ -245,7 +256,7 @@ it('отсчёт и начало блока — голосом: «3, 2, 1» и �
 })
 
 it('без звука голос молчит', async () => {
-  const said = stubSpeech()
+  const { said } = stubSpeech()
   const { countVoice, changeVoice, setSoundMode } = await import('./sound')
   setSoundMode('off')
   countVoice(3)
@@ -254,7 +265,7 @@ it('без звука голос молчит', async () => {
 })
 
 it('речь будится тапом один раз, после фона — снова', async () => {
-  const said = stubSpeech()
+  const { said } = stubSpeech()
   await load()
   tap()
   tap()
@@ -262,4 +273,55 @@ it('речь будится тапом один раз, после фона — 
   background()
   tap()
   expect(said).toEqual(['', ''])
+})
+
+it('обрывает предыдущую фразу, только если она звучит, и говорит после паузы', async () => {
+  vi.useFakeTimers()
+  const { said, synth } = stubSpeech()
+  const { countVoice } = await import('./sound')
+  countVoice(3)
+  expect(synth.cancel).not.toHaveBeenCalled()
+
+  synth.speaking = true
+  countVoice(2)
+  expect(synth.cancel).toHaveBeenCalledOnce()
+  expect(said).toEqual(['3'])
+  vi.advanceTimersByTime(50)
+  expect(said).toEqual(['3', '2'])
+})
+
+it('пока звучит речь, прерванный ею контекст — «работает», после фразы будится', async () => {
+  vi.useFakeTimers()
+  const { synth } = stubSpeech()
+  const { countVoice, status } = await load()
+  act(tap)
+  const ctx = FakeContext.instances[0]!
+  act(() => countVoice(3))
+  act(() => {
+    ctx.state = 'interrupted' // речь забрала аудиосессию
+    ctx.onstatechange?.()
+  })
+  expect(status()).toBe('running')
+
+  ctx.resume.mockClear()
+  act(() => synth.last!.onend!())
+  expect(ctx.resume).toHaveBeenCalledOnce()
+})
+
+it('если контекст не проснулся после речи — через секунду честное «звук выключен»', async () => {
+  vi.useFakeTimers()
+  const { synth } = stubSpeech()
+  const { countVoice, status } = await load()
+  act(tap)
+  const ctx = FakeContext.instances[0]!
+  ctx.resume.mockImplementation(() => new Promise<void>(() => {}))
+  act(() => countVoice(3))
+  act(() => {
+    ctx.state = 'interrupted'
+    ctx.onstatechange?.()
+    synth.last!.onend!()
+  })
+  expect(status()).toBe('running')
+  act(() => vi.advanceTimersByTime(1000))
+  expect(status()).toBe('locked')
 })

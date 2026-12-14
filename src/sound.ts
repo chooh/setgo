@@ -135,7 +135,7 @@ export function ensureAudio() {
 
 function audioStatus(): AudioStatus {
   if (!audioCtor()) return 'unsupported'
-  return ac && (ac.state === 'running' || ac === renewing) ? 'running' : 'locked'
+  return ac && (ac.state === 'running' || ac === renewing || Date.now() < speechUntil) ? 'running' : 'locked'
 }
 
 export function useAudioStatus(): AudioStatus {
@@ -163,10 +163,19 @@ document.addEventListener('visibilitychange', () => {
  * Голос через Web Speech API: системный английский голос, ничего не скачивается.
  * Как и AudioContext, на iOS речь заработает, только если первую фразу сказать в жесте
  * пользователя, — поэтому на тапе говорим пустую фразу. После фона — снова.
+ *
+ * На iOS речь забирает аудиосессию, и AudioContext прерывается. Пока фраза звучит и ещё
+ * секунду после, статус — «работает»: иначе на каждом слове появлялась бы подсказка
+ * «звук выключен» и тап уходил бы на её починку. После фразы будим контекст обратно.
  */
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
 let speechAwake = false
 let voice: SpeechSynthesisVoice | null = null
+/** Несказанные фразы: Safari теряет onend у фраз, на которые нет ссылок. */
+const queued = new Set<SpeechSynthesisUtterance>()
+/** До какого момента (Date.now()) контекст прерван речью, а не системой. */
+let speechUntil = 0
+let speechTimer: ReturnType<typeof setTimeout> | undefined
 
 function pickVoice() {
   const vs = synth?.getVoices() ?? []
@@ -178,28 +187,58 @@ if (synth) {
   synth.addEventListener?.('voiceschanged', pickVoice)
 }
 
+function holdForSpeech(ms: number) {
+  speechUntil = Date.now() + ms
+  clearTimeout(speechTimer)
+  speechTimer = setTimeout(notify, ms)
+  notify()
+}
+
+function afterSpeech() {
+  holdForSpeech(1000)
+  if (ac && ac.state !== 'running' && ac.state !== 'closed') void ac.resume().catch(() => {})
+}
+
+function utter(text: string) {
+  const u = new SpeechSynthesisUtterance(text)
+  u.onend = u.onerror = () => {
+    queued.delete(u)
+    afterSpeech()
+  }
+  queued.add(u)
+  return u
+}
+
 function wakeSpeech() {
   if (!synth || speechAwake) return
   speechAwake = true
   try {
-    const u = new SpeechSynthesisUtterance('')
+    const u = utter('')
     u.volume = 0
+    holdForSpeech(2500)
     synth.speak(u)
   } catch {
     /* не поддерживается */
   }
 }
 
-/** Сказать фразу, оборвав предыдущую. false — речи нет, нужен обычный сигнал. */
+/**
+ * Сказать фразу, оборвав предыдущую. false — речи нет, нужен обычный сигнал.
+ * Safari теряет фразу, сказанную сразу после cancel(), поэтому обрываем, только если
+ * что-то звучит, и говорим чуть позже.
+ */
 function say(text: string): boolean {
   if (!synth) return false
   try {
-    synth.cancel()
-    const u = new SpeechSynthesisUtterance(text)
+    const u = utter(text)
     if (voice) u.voice = voice
     u.lang = voice?.lang ?? 'en-US'
     u.rate = 1.1
-    synth.speak(u)
+    holdForSpeech(2500)
+    if (synth.speaking || synth.pending) {
+      synth.cancel()
+      setTimeout(() => synth.speak(u), 50)
+    } else synth.speak(u)
     return true
   } catch {
     return false
