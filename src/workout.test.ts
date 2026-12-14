@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULTS, FIELDS, OPEN, build, fmt, fromDigits, knownRemaining, showDigits, stepped, totalSeconds } from './workout'
+import { DEFAULTS, FIELDS, OPEN, build, fmt, fromDigits, isOpen, knownRemaining, showDigits, stepped, totalSeconds } from './workout'
 
 const field = (k: string) => FIELDS.intervals.find(f => f.k === k)!
 
@@ -116,7 +116,7 @@ prep: 00:10
   })
 
   it('повторения и отдых «сколько нужно» — секундомеры, диапазон — до максимума с минимумом', () => {
-    expect(blocks[3]).toMatchObject({ up: true, ex: { volume: { reps: 15 }, tempo: '2-0-X-0' } })
+    expect(blocks[3]).toMatchObject({ up: true, open: true, ex: { volume: { reps: 15 }, tempo: '2-0-X-0' } })
     expect(blocks[4]).toEqual({ t: 'rest', d: 120, min: 90, r: 1, c: 1, rn: 2, cn: 2, ids: ['A', 'B'] })
     expect(blocks[9]!.ex).toEqual({
       name: 'Row',
@@ -127,7 +127,14 @@ prep: 00:10
       rounds: 1,
       side: 'L',
     })
-    expect(blocks[11]).toEqual({ t: 'rest', d: OPEN, r: 1, c: 2, rn: 1, cn: 2, ids: ['B', 'B'], up: true })
+    expect(blocks[11]).toEqual({ t: 'rest', d: OPEN, r: 1, c: 2, rn: 1, cn: 2, ids: ['B', 'B'], up: true, open: true })
+  })
+
+  it('99:59 в тексте — обычный отсчёт, а не секундомер без предела', () => {
+    const [plank, rest] = build({ ...DEFAULTS, mode: 'workout', workout: '## A x2\n- 99:59 Plank\n  rest: 99:59' })
+    expect(isOpen(plank!)).toBe(false)
+    expect(isOpen(rest!)).toBe(false)
+    expect(isOpen(build({ ...DEFAULTS, mode: 'up', prep: 0, cap: 0 })[0]!)).toBe(true)
   })
 
   it('«Осталось» известно, только если впереди нет секундомеров без предела', () => {

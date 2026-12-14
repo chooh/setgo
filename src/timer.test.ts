@@ -90,6 +90,46 @@ describe('тренировка по тексту', () => {
     expect(t.current.ex?.name).toBe('Plank')
   })
 
+  it('повторения не кончаются сами и через 99:59, в том числе после сна приложения', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    // Приложение проспало подготовку и ещё три часа: стоим на повторениях с конца подготовки.
+    expect(t.advance(3 * 3600_000)).toEqual({ finished: false, changed: true })
+    expect(t.current.ex?.name).toBe('Squats')
+    expect(t.elapsed(3 * 3600_000)).toBe(3 * 3600_000 - 10_000)
+    expect(t.advance(5 * 3600_000).changed).toBe(false)
+    // Когда закончится, неизвестно — и время тренировки не упирается в 99:59 повторений.
+    expect(t.finishAt).toBe(Infinity)
+    expect(resultSeconds(t, 'workout', 2 * 3600_000)).toBe(7200)
+    t.jump(1, 0)
+    const r = WorkoutTimer.restore(blocks, JSON.parse(JSON.stringify(t.snapshot())))
+    expect(r.advance(10 * 3600_000).changed).toBe(false)
+  })
+
+  it('впереди повторения — время тренировки не ограничено планом', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    expect(t.finishAt).toBe(Infinity)
+    t.jump(3, 0)
+    expect(t.finishAt).toBe(20_000)
+  })
+
+  it('«назад» с блоком без времени рядом — всегда на предыдущий', () => {
+    const t = new WorkoutTimer(blocks)
+    t.start(0)
+    // Отдых после повторений, прошла минута — всё равно к повторениям.
+    t.jump(2, 0)
+    t.back(60_000)
+    expect(t.current.ex?.name).toBe('Squats')
+    // На самих повторениях — к подготовке: начинать их заново незачем.
+    t.back(90_000)
+    expect(t.current.t).toBe('prep')
+    // Обычные отсчёты — как раньше: позже 2 секунд — к началу текущего.
+    t.jump(3, 0)
+    t.back(5_000)
+    expect(t.current.ex?.name).toBe('Plank')
+  })
+
   it('итог — сколько шла на деле, без пауз', () => {
     const t = new WorkoutTimer(blocks)
     t.start(0)

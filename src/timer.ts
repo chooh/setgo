@@ -18,14 +18,18 @@ export type TimerState = {
 /**
  * Часы тренировки без привязки к UI: время (Date.now(), мс) передаётся снаружи,
  * поэтому логику можно проверить в тестах. Если приложение спало дольше одного блока,
- * advance() перескакивает сразу на актуальный.
+ * advance() перескакивает сразу на актуальный, но не дальше блока, который ждёт кнопки
+ * (open): с него — только по кнопке, сколько бы ни прошло.
  *
  * Именно Date.now(), а не performance.now(): монотонные часы на iOS, по-видимому,
  * стоят, пока телефон спит, и время в снимке переживает перезапуск приложения.
  */
 export class WorkoutTimer {
   readonly blocks: Block[]
-  /** suffix[i] — суммарная длительность блоков начиная с i, в секундах. */
+  /**
+   * suffix[i] — суммарная длительность блоков начиная с i, в секундах. Если среди них есть
+   * блок без конца (open) — Infinity: когда закончится тренировка, неизвестно.
+   */
   readonly suffix: number[]
   idx = 0
   paused = false
@@ -38,7 +42,7 @@ export class WorkoutTimer {
   constructor(blocks: Block[]) {
     this.blocks = blocks
     this.suffix = new Array<number>(blocks.length + 1).fill(0)
-    for (let i = blocks.length - 1; i >= 0; i--) this.suffix[i] = this.suffix[i + 1]! + blocks[i]!.d
+    for (let i = blocks.length - 1; i >= 0; i--) this.suffix[i] = this.suffix[i + 1]! + (blocks[i]!.open ? Infinity : blocks[i]!.d)
   }
 
   static restore(blocks: Block[], s: TimerState): WorkoutTimer {
@@ -57,9 +61,9 @@ export class WorkoutTimer {
     return { idx, endAt, paused, pausedRem, startAt, pausedAt }
   }
 
-  /** Когда закончится вся тренировка, если не ставить на паузу. */
+  /** Когда закончится вся тренировка, если не ставить на паузу; Infinity — неизвестно (open). */
   get finishAt(): number {
-    return this.endAt + this.suffix[this.idx + 1]! * 1000
+    return this.current.open ? Infinity : this.endAt + this.suffix[this.idx + 1]! * 1000
   }
 
   get current(): Block {
@@ -121,10 +125,10 @@ export class WorkoutTimer {
   }
 
   advance(now: number): TickResult {
-    if (this.paused || this.endAt > now) return { finished: false, changed: false }
+    if (this.paused || this.current.open || this.endAt > now) return { finished: false, changed: false }
     let t = this.endAt
     let i = this.idx + 1
-    while (i < this.blocks.length && t + this.blocks[i]!.d * 1000 <= now) {
+    while (i < this.blocks.length && !this.blocks[i]!.open && t + this.blocks[i]!.d * 1000 <= now) {
       t += this.blocks[i]!.d * 1000
       i++
     }
@@ -153,9 +157,15 @@ export class WorkoutTimer {
     return true
   }
 
-  /** «Назад»: первые 2 секунды блока — на предыдущий, дальше — к началу текущего. */
+  /**
+   * «Назад»: первые 2 секунды блока — на предыдущий, дальше — к началу текущего.
+   * Но если предыдущий или текущий блок ждёт кнопки (open) — всегда на предыдущий:
+   * так случайное «Готово» легко отменить, а начинать заново блок без времени незачем.
+   */
   back(now: number) {
-    this.jump(this.elapsed(now) > 2000 || this.idx === 0 ? this.idx : this.idx - 1, now)
+    const i = this.idx
+    const toPrev = i > 0 && (this.elapsed(now) <= 2000 || this.current.open || this.blocks[i - 1]!.open)
+    this.jump(toPrev ? i - 1 : i, now)
   }
 }
 

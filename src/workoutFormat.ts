@@ -55,6 +55,8 @@ export type ParseErrorCode =
   | 'unexpected'
   /** Заголовок блока не по форме «## A x3 — название» или x0. */
   | 'badSection'
+  /** Раундов в блоке больше MAX_ROUNDS. */
+  | 'tooManyRounds'
   /** Название тренировки не в начале или второе. */
   | 'badTitle'
   /** Упражнение до первого блока. */
@@ -87,6 +89,12 @@ export type ParseError = { line: number; code: ParseErrorCode }
 export type ParseResult = { ok: true; workout: Workout } | { ok: false; errors: ParseError[] }
 
 const TIME = /^(\d{2}):([0-5]\d)$/
+
+/**
+ * Больше раундов в блоке не бывает — как у интервалов. Без предела опечатка (x100000)
+ * развернулась бы в сотни тысяч отрезков, и экран настройки зависал бы на каждой букве.
+ */
+export const MAX_ROUNDS = 50
 
 /** мм:сс в секунды, иначе null. «1:30», «90s» и просто числа — не время. */
 export function parseTime(s: string): number | null {
@@ -181,6 +189,10 @@ export function parseWorkout(text: string): ParseResult {
         // Упражнения под испорченным заголовком всё равно разбираем — ради их собственных ошибок.
         section = { id: '?', rounds: 1, exercises: [] }
         return fail(n, 'badSection')
+      }
+      if (rounds > MAX_ROUNDS) {
+        section = { id: '?', rounds: 1, exercises: [] }
+        return fail(n, 'tooManyRounds')
       }
       section = { id: m[1]!.toUpperCase(), rounds, exercises: [] }
       const title = m[3]?.trim()

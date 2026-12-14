@@ -292,6 +292,15 @@ Some intro text
     expect(errors('# Only title')).toEqual([[0, 'empty']])
   })
 
+  it('раундов в блоке не больше 50: x100000 не развернётся в сотни тысяч отрезков', () => {
+    expect(ok('## A x50\n- 10 Squats').sections[0]!.rounds).toBe(50)
+    expect(errors('## A x51\n- 10 Squats\n## B x100000\n- 1:30 Plank')).toEqual([
+      [1, 'tooManyRounds'],
+      [3, 'tooManyRounds'],
+      [4, 'badVolume'], // упражнения под таким заголовком всё равно проверяются
+    ])
+  })
+
   it('отдых диапазоном наоборот — ошибка', () => {
     expect(errors('## A\n- 10 Squats\n  rest: 02:00-01:00')).toEqual([[3, 'badRest']])
   })

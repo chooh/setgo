@@ -531,6 +531,62 @@ it('стороны: под названием «Левая рука», пото�
   expect(document.querySelector('.lreps')!.textContent).toBe('3повторения')
 })
 
+it('«Свободный»: на повторениях и отдыхе «сколько нужно» тап — «Готово», пауза — кнопкой в шапке', () => {
+  localStorage.setItem(
+    'setgo-settings',
+    JSON.stringify({ mode: 'workout', workout: '## A\n- 15 Squats\n  rest: free\n- 00:20 Plank' }),
+  )
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  const time = document.querySelector('.ltime')!
+  expect(block()).toBe('Squats')
+  // Сам не заканчивается и через 99:59.
+  act(() => vi.advanceTimersByTime(101 * 60_000))
+  expect(block()).toBe('Squats')
+  // Тап по числу повторений — «Готово», а не пауза.
+  fireEvent.click(time)
+  expect([block(), paused()]).toEqual(['Отдых', false])
+  // Пауза — кнопкой в шапке; на паузе тап только снимает её.
+  fireEvent.click(screen.getByRole('button', { name: 'Пауза' }))
+  fireEvent.click(time)
+  expect([block(), paused()]).toEqual(['Отдых', false])
+  // «Назад» к повторениям — сколько бы ни прошло: случайное «Готово» легко отменить.
+  act(() => vi.advanceTimersByTime(60_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущий блок' }))
+  expect(block()).toBe('Squats')
+  // Кнопка «Готово» — дальше даже с паузы, и паузу снимает.
+  fireEvent.click(screen.getByRole('button', { name: 'Пауза' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Готово' }))
+  expect([block(), paused()]).toEqual(['Отдых', false])
+  fireEvent.click(screen.getByRole('button', { name: 'Вперёд' }))
+  expect(block()).toBe('Plank')
+  // У отсчёта кнопки нет, тап — снова пауза.
+  expect(screen.queryByRole('button', { name: 'Готово' })).toBeNull()
+  fireEvent.click(time)
+  expect([block(), paused()]).toEqual(['Plank', true])
+})
+
+it('отдых диапазоном: отсчёт сначала до минимума, потом «Можно идти» и отсчёт до максимума', () => {
+  localStorage.setItem(
+    'setgo-settings',
+    JSON.stringify({ mode: 'workout', workout: '## A\n- 00:10 Plank\n  rest: 01:30-02:00\n- 00:20 Plank' }),
+  )
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
+  act(() => vi.advanceTimersByTime(10_100))
+  expect(block()).toBe('Отдых')
+  expect(clock()).toBe('01:30')
+  expect(document.querySelector('.lsub')).toBeNull()
+  act(() => vi.advanceTimersByTime(88_000))
+  expect(clock()).toBe('02')
+  expect(document.querySelector('.flash')).not.toBeNull() // 3-2-1 видно, а не только слышно
+  act(() => vi.advanceTimersByTime(2_000))
+  expect(document.querySelector('.lsub')!.textContent).toBe('Можно идти')
+  expect(clock()).toBe('30')
+  act(() => vi.advanceTimersByTime(30_000))
+  expect(block()).toBe('Plank')
+})
+
 it('For Time: ноль в лимите — без предела', () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'На время' }))

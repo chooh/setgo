@@ -15,6 +15,7 @@ import { isBeat, type RunView } from './runView'
  * блока строкой ниже кнопок, а «Осталось» переезжает из шапки вниз, между раундом и циклом.
  *
  * Тап по отсчёту — пауза, свайп влево — следующий блок, вправо — предыдущий (как кнопки).
+ * В блоке без времени тап — «Готово»: ставить на паузу там нечего, пауза — кнопкой в шапке.
  *
  * Последнюю минуту блока отсчёт — только секунды, крупно на всю ширину. В блоках до минуты
  * так с самого начала («60», а не «01:00»), чтобы размер не прыгал через секунду после старта.
@@ -28,6 +29,11 @@ import { isBeat, type RunView } from './runView'
  * В тренировке по тексту вместо «Работа» — название упражнения, под ним мелко сторона
  * («Left Side», «Right Arm») или «Попеременно». На повторениях вместо отсчёта — их число:
  * секундомер вверх только сбивал, а сколько делать, видно не было.
+ *
+ * Повторения и отдых «сколько нужно» сами не кончаются: под отсчётом кнопка «Готово»
+ * («Вперёд» у отдыха) — к следующему блоку; она подписывает, что делает тап по табло.
+ * Отдых диапазоном отсчитывает сначала до минимума, потом до конца; после минимума
+ * под названием — «Можно идти».
  */
 export function RunBoard(v: RunView) {
   const t = useT()
@@ -46,7 +52,7 @@ export function RunBoard(v: RunView) {
   const label = cur.ex?.name ?? t.blocks[cur.t]
   const nextLabel = next && (next.ex?.name ?? t.blocks[next.t])
   const side = cur.ex?.side
-  const sub = side === 'alt' ? t.alternating : side ? t.limbs[side][cur.ex?.limb ?? 'side'] : undefined
+  const sub = v.canGo ? t.canGo : side === 'alt' ? t.alternating : side ? t.limbs[side][cur.ex?.limb ?? 'side'] : undefined
   const reps = repsOf(cur)
   const nextReps = repsOf(next)
   const nextText = !next
@@ -77,7 +83,8 @@ export function RunBoard(v: RunView) {
             </div>
           )}
         </div>
-        <div className={'ltitle' + (sub ? ' sub' : '')} key={v.idx}>
+        {/* С минимумом отдыха название въезжает заново, уже с «Можно идти». */}
+        <div className={'ltitle' + (sub ? ' sub' : '')} key={`${v.idx}${v.canGo ? 'go' : ''}`}>
           <h1 className="llabel" style={{ '--chars': label.length } as CSSProperties}>
             {label}
           </h1>
@@ -96,7 +103,7 @@ export function RunBoard(v: RunView) {
         </div>
       </div>
 
-      <div className="ltime" {...gestures}>
+      <div className={'ltime' + (cur.open ? ' wait' : '')} {...gestures}>
         <div className={'lfill' + (isOpen(cur) ? ' off' : '')} ref={v.fillRef} />
         {reps !== undefined ? (
           <span className="lclock lreps" key={v.idx} style={{ '--n': String(reps).length } as CSSProperties}>
@@ -110,6 +117,20 @@ export function RunBoard(v: RunView) {
               <Clock seconds={shown} short={short} />
             </span>
           </span>
+        )}
+        {cur.open && (
+          <button
+            className="ldone"
+            // Не тап по табло (тот на паузе её только снимает) и не начало свайпа:
+            // захват указателя на .ltime увёл бы click.
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => {
+              e.stopPropagation()
+              v.onDone()
+            }}
+          >
+            {cur.t === 'rest' ? t.restGo : t.repsDone}
+          </button>
         )}
         {v.hints}
       </div>

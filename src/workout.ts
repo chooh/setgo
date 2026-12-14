@@ -55,9 +55,9 @@ export type Step = Omit<Exercise, 'rest' | 'sides'> & {
  * всего — rn и cn (у интервалов — в настройках), ids — буквы блока и последнего блока:
  * на табло цикл буквами, как в тексте («B/C»).
  * up — секундомер: на табло прошедшее время, а не оставшееся.
- * Отрезок без конца (повторения, отдых «сколько нужно») — секундомер длиной OPEN:
- * дальше по кнопке. min — отдых диапазоном: с этой секунды можно идти, сигнал;
- * в конце (d) переход сам.
+ * open — отрезок без конца (повторения, отдых «сколько нужно»): секундомер длиной OPEN,
+ * но сам таймер с него не уходит — дальше только по кнопке. min — отдых диапазоном:
+ * с этой секунды можно идти, сигнал; в конце (d) переход сам.
  */
 export type Block = {
   t: BlockType
@@ -68,6 +68,7 @@ export type Block = {
   cn?: number
   ids?: [string, string]
   up?: boolean
+  open?: boolean
   min?: number
   ex?: Step
 }
@@ -75,12 +76,16 @@ export type Block = {
 /**
  * Длительность секундомера без предела — 99:59, больше на табло не помещается (5 знаков).
  * Конечная, а не Infinity: так таймер, сохранение в localStorage (JSON) и восстановление
- * работают без особых случаев, а забытый секундомер сам закончится.
+ * работают без особых случаев, а забытый секундомер For Time сам закончится. Отрезок
+ * тренировки по тексту, который ждёт кнопки (open), сам не закончится никогда.
  */
 export const OPEN = 99 * 60 + 59
 
-/** Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее». */
-export const isOpen = (b: Block) => b.d === OPEN
+/**
+ * Секундомер без предела: у него нет «Осталось», заливки и длительности в «Далее».
+ * Просто 99:59 — не он: `- 99:59 Plank` — обычный отсчёт.
+ */
+export const isOpen = (b: Block) => !!b.open || (!!b.up && b.d === OPEN)
 
 /** Сколько повторений в отрезке; не на повторения — undefined. */
 export const repsOf = (b?: Block) => (b?.ex && 'reps' in b.ex.volume ? b.ex.volume.reps : undefined)
@@ -230,7 +235,7 @@ export function expand(w: Workout): Block[] {
         const step: Step = { ...info, section: s.id, rounds: s.rounds }
         const work = (side?: Step['side']): Block => {
           const ex = side ? { ...step, side } : step
-          return 'sec' in e.volume ? { t: 'work', d: e.volume.sec, ...at, ex } : { t: 'work', d: OPEN, ...at, up: true, ex }
+          return 'sec' in e.volume ? { t: 'work', d: e.volume.sec, ...at, ex } : { t: 'work', d: OPEN, ...at, up: true, open: true, ex }
         }
         if (sides === 'each') b.push(work('L'), work('R'))
         else b.push(work(sides === 'alt' ? 'alt' : undefined))
@@ -239,7 +244,7 @@ export function expand(w: Workout): Block[] {
         if (last) return
         if (rest.t === 'fixed') b.push({ t: 'rest', d: rest.sec, ...at })
         else if (rest.t === 'range') b.push({ t: 'rest', d: rest.max, min: rest.min, ...at })
-        else if (rest.t === 'free') b.push({ t: 'rest', d: OPEN, ...at, up: true })
+        else if (rest.t === 'free') b.push({ t: 'rest', d: OPEN, ...at, up: true, open: true })
       })
     }
   })

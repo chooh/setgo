@@ -1085,6 +1085,42 @@ button:focus-visible {
 .land.paused .lclock > span {
   animation: blink 1.2s steps(2, start) infinite;
 }
+/* Блок ждёт кнопки (повторения, отдых «сколько нужно»): под отсчётом «Готово» — отсчёт
+   мельче, чтобы кнопка поместилась, а подсказки уходят наверх, чтобы её не закрывать. */
+.ltime.wait {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-bottom: 4cqh;
+  font-size: min(32cqw, 40cqh);
+}
+.ltime.wait .lclock.lreps {
+  font-size: min(34cqh, calc(84cqw / (max(var(--n), 2) * 0.58)));
+}
+.ltime.wait > .hints {
+  top: 12px;
+  bottom: auto;
+}
+.ldone {
+  position: relative;
+  z-index: 1;
+  min-width: max(160px, 36cqh);
+  height: max(48px, 11cqh);
+  padding: 0 1.2em;
+  border-radius: 999px;
+  background: #1d1d1d;
+  color: var(--lc);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: max(20px, 5.5cqh);
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: transform 0.15s;
+}
+.ldone:active {
+  transform: scale(0.94);
+  background: #fff;
+  color: #000;
+}
 .lfill {
   position: absolute;
   inset: 0;
@@ -1218,6 +1254,17 @@ button:focus-visible {
   }
   .lclock.short {
     font-size: min(78cqw, 50cqh);
+  }
+  .ltime.wait {
+    font-size: min(30cqw, 26cqh);
+  }
+  .ltime.wait .lclock.lreps {
+    font-size: min(28cqh, calc(88cqw / (max(var(--n), 2) * 0.58)));
+  }
+  .ldone {
+    min-width: 50cqw;
+    height: max(48px, 8cqh);
+    font-size: max(20px, min(6cqw, 3.4cqh));
   }
   .lfill {
     transform-origin: top;

@@ -74,8 +74,9 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         goSignal.current = timer.idx
         changeBeep()
       }
+      // У блока, который ждёт кнопки, конца нет — и отсчёта к нему тоже.
       const sec = Math.ceil(timer.untilSignal(now) / 1000)
-      if (sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
+      if (!timer.current.open && sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
         lastBeep.current = sec
         countBeep()
       }
@@ -135,9 +136,17 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   useEffect(() => {
     if (fixed) swallowTap.current = true
   }, [fixed])
+  // В блоке, который ждёт кнопки (повторения, отдых «сколько нужно»), пауза ничего не меняет:
+  // тап по табло — «Готово». На паузе тап только снимает её, пауза — кнопкой в шапке.
   const tap = () => {
     if (tapToFix && swallowTap.current) swallowTap.current = false
+    else if (timer.current.open && !timer.paused) next()
     else togglePause()
+  }
+  // Кнопка «Готово» — дальше, даже с паузы: подход сделан.
+  const done = () => {
+    if (timer.paused) timer.togglePause(Date.now())
+    next()
   }
   // Случайный взмах не должен завершать тренировку: в последнем блоке свайп (и стрелка)
   // вперёд ничего не делает, закончить можно кнопкой.
@@ -155,11 +164,15 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     onToggleSound()
   }
   const now = Date.now()
+  const { min } = timer.current
   const view: RunView = {
     settings,
     blocks: timer.blocks,
     idx: timer.idx,
-    sec: Math.ceil(timer.remaining(now) / 1000),
+    // До ближайшего сигнала: у отдыха диапазоном сначала до минимума — его видно, а не только слышно.
+    // Не меньше нуля: блок, который ждёт кнопки, может идти и дольше своих 99:59.
+    sec: Math.max(0, Math.ceil(timer.untilSignal(now) / 1000)),
+    canGo: min !== undefined && timer.elapsed(now) >= min * 1000,
     remaining: timer.totalRemaining(now),
     paused: timer.paused,
     soundOn,
@@ -179,6 +192,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
     onNext: next,
     onPause: togglePause,
     onTap: tap,
+    onDone: done,
     onSwipeNext: swipeNext,
     onSwipePrev: swipePrev,
     onToggleSound: toggleSound,

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import type { Block, Settings } from '../workout'
+import { isOpen, type Block, type Settings } from '../workout'
 
 /**
  * Всё, что раскладка экрана тренировки показывает и чем управляет.
@@ -10,8 +10,10 @@ export type RunView = {
   blocks: Block[]
   /** Индекс текущего блока. */
   idx: number
-  /** Секунд до конца текущего блока. */
+  /** Секунд до ближайшего сигнала: до конца блока, у отдыха диапазоном сначала до минимума. */
   sec: number
+  /** Отдых диапазоном прошёл минимум — можно идти. */
+  canGo: boolean
   /** Секунд до конца тренировки. */
   remaining: number
   paused: boolean
@@ -24,8 +26,10 @@ export type RunView = {
   onPrev: () => void
   onNext: () => void
   onPause: () => void
-  /** Тап по отсчёту — обычно пауза, см. Run. */
+  /** Тап по отсчёту — обычно пауза, в блоке без времени — «Готово», см. Run. */
   onTap: () => void
+  /** Кнопка «Готово» («Вперёд») в блоке без времени — дальше, даже с паузы. */
+  onDone: () => void
   /** Свайп к следующему блоку — в последнем ничего не делает, см. Run. */
   onSwipeNext: () => void
   /** Свайп к предыдущему блоку — в основном блоке AMRAP и For Time ничего не делает, см. Run. */
@@ -33,5 +37,5 @@ export type RunView = {
   onToggleSound: () => void
 }
 
-/** Последние 3 секунды блока — отсчёт со вспышкой. */
-export const isBeat = (v: RunView) => !v.paused && v.sec >= 1 && v.sec <= 3
+/** Последние 3 секунды до сигнала — отсчёт со вспышкой. У секундомера без предела сигнала нет. */
+export const isBeat = (v: RunView) => !v.paused && !isOpen(v.blocks[v.idx]!) && v.sec >= 1 && v.sec <= 3

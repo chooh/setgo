@@ -73,7 +73,7 @@ A countdown before the first exercise, written as `mm:ss`. One `prep:` line, not
 | Part | Meaning |
 |---|---|
 | `A` | Block id: a letter (A, B, C, …). |
-| `x3` | Number of rounds. Optional; if omitted, the block has **1** round. |
+| `x3` | Number of rounds, at most 50. Optional; if omitted, the block has **1** round. |
 | `— title` | Optional block title after an em dash `—` (a plain ` - ` also works). |
 
 ### Exercise

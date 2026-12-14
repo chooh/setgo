@@ -61,6 +61,12 @@ export type Dict = {
   limbs: Record<'L' | 'R', Record<Limb, string>>
   /** Подпись у alt: стороны чередуются. */
   alternating: string
+  /** Подпись у отдыха диапазоном после минимума. */
+  canGo: string
+  /** Кнопка в конце упражнения на повторения. */
+  repsDone: string
+  /** Кнопка в конце отдыха «сколько нужно». */
+  restGo: string
   /** Подпись под числом повторений. */
   reps: (n: number) => string
   finish: string
@@ -110,6 +116,7 @@ const ru: Dict = {
   parseErrors: {
     unexpected: 'не заголовок и не упражнение',
     badSection: 'заголовок блока пишется так: «## A x3 — название»',
+    tooManyRounds: 'в блоке не больше 50 раундов',
     badTitle: 'название тренировки — одно и в самом начале',
     noSection: 'упражнение до первого блока «## A»',
     badVolume: 'объём — повторения (15) или время мм:сс (00:50)',
@@ -165,6 +172,9 @@ const ru: Dict = {
     R: { side: 'Правая сторона', arm: 'Правая рука', leg: 'Правая нога' },
   },
   alternating: 'Попеременно',
+  canGo: 'Можно идти',
+  repsDone: 'Готово',
+  restGo: 'Вперёд',
   reps: slavic('повторение', 'повторения', 'повторений'),
   finish: 'Финиш',
   exit: 'Завершить тренировку',
@@ -205,6 +215,7 @@ const en: Dict = {
   parseErrors: {
     unexpected: 'not a heading or an exercise',
     badSection: 'write a block heading as “## A x3 — title”',
+    tooManyRounds: 'a block has at most 50 rounds',
     badTitle: 'one workout title, at the very top',
     noSection: 'exercise before the first block “## A”',
     badVolume: 'volume is reps (15) or time mm:ss (00:50)',
@@ -260,6 +271,9 @@ const en: Dict = {
     R: { side: 'Right Side', arm: 'Right Arm', leg: 'Right Leg' },
   },
   alternating: 'Alternating',
+  canGo: 'You can go',
+  repsDone: 'Done',
+  restGo: 'Go',
   reps: n => (n === 1 ? 'rep' : 'reps'),
   finish: 'Finish',
   exit: 'End workout',
@@ -300,6 +314,7 @@ const ro: Dict = {
   parseErrors: {
     unexpected: 'nu e nici titlu, nici exercițiu',
     badSection: 'titlul blocului se scrie „## A x3 — titlu”',
+    tooManyRounds: 'un bloc are cel mult 50 de runde',
     badTitle: 'un singur titlu, chiar la început',
     noSection: 'exercițiu înainte de primul bloc „## A”',
     badVolume: 'volum: repetări (15) sau timp mm:ss (00:50)',
@@ -355,6 +370,9 @@ const ro: Dict = {
     R: { side: 'Partea dreaptă', arm: 'Brațul drept', leg: 'Piciorul drept' },
   },
   alternating: 'Alternativ',
+  canGo: 'Poți continua',
+  repsDone: 'Gata',
+  restGo: 'Start',
   reps: n => (n === 1 ? 'repetare' : 'repetări'),
   finish: 'Final',
   exit: 'Încheie antrenamentul',
@@ -395,6 +413,7 @@ const de: Dict = {
   parseErrors: {
     unexpected: 'weder Überschrift noch Übung',
     badSection: 'Blocküberschrift so schreiben: „## A x3 — Titel“',
+    tooManyRounds: 'ein Block hat höchstens 50 Runden',
     badTitle: 'ein Trainingstitel, ganz am Anfang',
     noSection: 'Übung vor dem ersten Block „## A“',
     badVolume: 'Umfang: Wiederholungen (15) oder Zeit mm:ss (00:50)',
@@ -450,6 +469,9 @@ const de: Dict = {
     R: { side: 'Rechte Seite', arm: 'Rechter Arm', leg: 'Rechtes Bein' },
   },
   alternating: 'Abwechselnd',
+  canGo: 'Weiter geht’s',
+  repsDone: 'Fertig',
+  restGo: 'Los',
   reps: n => (n === 1 ? 'Wiederholung' : 'Wiederholungen'),
   finish: 'Ziel',
   exit: 'Training beenden',
@@ -490,6 +512,7 @@ const es: Dict = {
   parseErrors: {
     unexpected: 'no es un encabezado ni un ejercicio',
     badSection: 'el encabezado de bloque se escribe «## A x3 — título»',
+    tooManyRounds: 'un bloque tiene como máximo 50 rondas',
     badTitle: 'un solo título, al principio',
     noSection: 'ejercicio antes del primer bloque «## A»',
     badVolume: 'volumen: repeticiones (15) o tiempo mm:ss (00:50)',
@@ -545,6 +568,9 @@ const es: Dict = {
     R: { side: 'Lado derecho', arm: 'Brazo derecho', leg: 'Pierna derecha' },
   },
   alternating: 'Alternando',
+  canGo: 'Puedes seguir',
+  repsDone: 'Hecho',
+  restGo: 'Vamos',
   reps: n => (n === 1 ? 'repetición' : 'repeticiones'),
   finish: 'Meta',
   exit: 'Terminar entrenamiento',
@@ -586,6 +612,7 @@ const fr: Dict = {
   parseErrors: {
     unexpected: 'ni un titre ni un exercice',
     badSection: 'titre de bloc : « ## A x3 — titre »',
+    tooManyRounds: 'un bloc compte au plus 50 tours',
     badTitle: 'un seul titre de séance, tout en haut',
     noSection: 'exercice avant le premier bloc « ## A »',
     badVolume: 'volume : répétitions (15) ou durée mm:ss (00:50)',
@@ -641,6 +668,9 @@ const fr: Dict = {
     R: { side: 'Côté droit', arm: 'Bras droit', leg: 'Jambe droite' },
   },
   alternating: 'En alternance',
+  canGo: 'C’est reparti',
+  repsDone: 'Fini',
+  restGo: 'Go',
   reps: n => (n <= 1 ? 'répétition' : 'répétitions'),
   finish: 'Fin',
   exit: 'Terminer l’entraînement',
@@ -681,6 +711,7 @@ const it: Dict = {
   parseErrors: {
     unexpected: 'né un titolo né un esercizio',
     badSection: 'il titolo del blocco si scrive «## A x3 — titolo»',
+    tooManyRounds: 'un blocco ha al massimo 50 round',
     badTitle: 'un solo titolo, all’inizio',
     noSection: 'esercizio prima del primo blocco «## A»',
     badVolume: 'volume: ripetizioni (15) o tempo mm:ss (00:50)',
@@ -736,6 +767,9 @@ const it: Dict = {
     R: { side: 'Lato destro', arm: 'Braccio destro', leg: 'Gamba destra' },
   },
   alternating: 'Alternato',
+  canGo: 'Puoi ripartire',
+  repsDone: 'Fatto',
+  restGo: 'Via',
   reps: n => (n === 1 ? 'ripetizione' : 'ripetizioni'),
   finish: 'Fine',
   exit: 'Termina allenamento',
@@ -776,6 +810,7 @@ const pl: Dict = {
   parseErrors: {
     unexpected: 'ani nagłówek, ani ćwiczenie',
     badSection: 'nagłówek bloku: „## A x3 — tytuł”',
+    tooManyRounds: 'blok ma najwyżej 50 rund',
     badTitle: 'jeden tytuł treningu, na samym początku',
     noSection: 'ćwiczenie przed pierwszym blokiem „## A”',
     badVolume: 'objętość: powtórzenia (15) lub czas mm:ss (00:50)',
@@ -831,6 +866,9 @@ const pl: Dict = {
     R: { side: 'Prawa strona', arm: 'Prawa ręka', leg: 'Prawa noga' },
   },
   alternating: 'Naprzemiennie',
+  canGo: 'Możesz ruszać',
+  repsDone: 'Gotowe',
+  restGo: 'Start',
   reps: slavic('powtórzenie', 'powtórzenia', 'powtórzeń', true),
   finish: 'Meta',
   exit: 'Zakończ trening',
@@ -871,6 +909,7 @@ const uk: Dict = {
   parseErrors: {
     unexpected: 'не заголовок і не вправа',
     badSection: 'заголовок блоку пишеться так: «## A x3 — назва»',
+    tooManyRounds: 'у блоці не більше 50 раундів',
     badTitle: 'назва тренування — одна й на самому початку',
     noSection: 'вправа до першого блоку «## A»',
     badVolume: 'обсяг — повторення (15) або час мм:сс (00:50)',
@@ -926,6 +965,9 @@ const uk: Dict = {
     R: { side: 'Права сторона', arm: 'Права рука', leg: 'Права нога' },
   },
   alternating: 'Почергово',
+  canGo: 'Можна йти',
+  repsDone: 'Готово',
+  restGo: 'Вперед',
   reps: slavic('повторення', 'повторення', 'повторень'),
   finish: 'Фініш',
   exit: 'Завершити тренування',
