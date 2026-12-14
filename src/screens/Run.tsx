@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { useT } from '../i18n'
-import { changeBeep, countBeep, ensureAudio, useAudioStatus } from '../sound'
+import { changeBeep, changeVoice, countVoice, ensureAudio, useAudioStatus, warmVoice } from '../sound'
 import { WorkoutTimer, resultSeconds } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import { isResultBlock, type Settings } from '../workout'
@@ -62,7 +62,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         return
       }
       if (changed) {
-        changeBeep()
+        changeVoice(timer.current.t)
         lastBeep.current = null
         fill.restart()
       }
@@ -75,10 +75,12 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         changeBeep()
       }
       // У блока, который ждёт кнопки, конца нет — и отсчёта к нему тоже.
+      // За 2 секунды до отсчёта речь разогревается, иначе iOS съест первую цифру.
       const sec = Math.ceil(timer.untilSignal(now) / 1000)
-      if (!timer.current.open && sec >= 1 && sec <= 3 && sec !== lastBeep.current) {
+      if (!timer.current.open && sec >= 1 && sec <= 5 && sec !== lastBeep.current) {
         lastBeep.current = sec
-        countBeep()
+        if (sec === 5) warmVoice()
+        else if (sec <= 3) countVoice(sec)
       }
       sync(now)
     }

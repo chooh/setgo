@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { BlockType } from './workout'
 
 /**
  * Сигналы через Web Audio.
@@ -70,6 +71,8 @@ function createContext(Ctx: typeof AudioContext) {
     ctx.onstatechange = () => {
       // Проснулся или прервался — дальше статус честный.
       if (renewing === ctx) renewing = null
+      // Контекст снова свой — дальше его состояние и есть состояние звука.
+      if (ctx.state === 'running') speechOwns = false
       notify()
     }
     return ctx
@@ -100,6 +103,7 @@ function renew(Ctx: typeof AudioContext, old: AudioContext) {
 
 /** tap — жест точно засчитан браузером (click): можно заменить онемевший после фона контекст. */
 function wake(tap: boolean) {
+  if (tap) wakeSpeech()
   const Ctx = audioCtor()
   if (!Ctx) return
   if (tap && stale) {
@@ -111,7 +115,8 @@ function wake(tap: boolean) {
     if (!ac) return
     notify()
   }
-  if (ac.state === 'running') return
+  // Звук у речи: проснувшись посреди фразы, контекст её подвесит. Разбудит tone().
+  if (ac.state === 'running' || speechOwns) return
   const ctx = ac
   // Не просыпается — в следующий раз создадим новый.
   ctx.resume().catch(() => drop(ctx))
@@ -133,7 +138,7 @@ export function ensureAudio() {
 
 function audioStatus(): AudioStatus {
   if (!audioCtor()) return 'unsupported'
-  return ac && (ac.state === 'running' || ac === renewing) ? 'running' : 'locked'
+  return ac && (ac.state === 'running' || ac === renewing || speechOwns) ? 'running' : 'locked'
 }
 
 export function useAudioStatus(): AudioStatus {
@@ -150,12 +155,121 @@ document.addEventListener('click', () => wake(true), { capture: true, passive: t
 // После возврата в приложение Safari иногда разрешает resume() и без жеста — пробуем.
 // А на первом тапе всё равно заменим контекст: он мог остаться «running», но немым.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') stale = true
+  if (document.visibilityState === 'hidden') {
+    stale = true
+    speechAwake = false
+    speechOwns = false
+  }
   else if (ac && ac.state !== 'running') void ac.resume().catch(() => {})
 })
 
+/**
+ * Голос через Web Speech API: системный английский голос, ничего не скачивается.
+ * Как и AudioContext, на iOS речь заработает, только если первую фразу сказать в жесте
+ * пользователя, — поэтому на тапе говорим пустую фразу. После фона — снова.
+ *
+ * На iOS речь забирает аудиосессию, и AudioContext прерывается. Будить его сразу нельзя:
+ * если он проснётся посреди фразы, речь зависнет — без onend, и вся очередь за ней
+ * замолчит. Поэтому, пока звук у речи (speechOwns), контекст не трогаем и подсказку
+ * «звук выключен» не показываем; будит его только сигнал, которому он нужен (tone).
+ */
+const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
+let speechAwake = false
+let voice: SpeechSynthesisVoice | null = null
+/** Несказанные фразы: Safari теряет onend у фраз, на которые нет ссылок. */
+const queued = new Set<SpeechSynthesisUtterance>()
+/** Звук у речи: фраза началась, а контекст с тех пор не просыпался. */
+let speechOwns = false
+/** Последнее движение очереди (speak в пустую, start, end) — чтобы заметить, что она зависла. */
+let lastProgress = 0
+
+function pickVoice() {
+  const vs = synth?.getVoices() ?? []
+  const en = vs.filter(v => /^en/i.test(v.lang))
+  voice = en.find(v => v.localService && /^en-US/i.test(v.lang)) ?? en.find(v => v.localService) ?? en[0] ?? null
+}
+if (synth) {
+  pickVoice()
+  synth.addEventListener?.('voiceschanged', pickVoice)
+}
+
+function utter(text: string) {
+  const u = new SpeechSynthesisUtterance(text)
+  if (voice) u.voice = voice
+  u.lang = voice?.lang ?? 'en-US'
+  u.rate = 1.1
+  u.onstart = () => {
+    lastProgress = Date.now()
+    if (!speechOwns) {
+      speechOwns = true
+      notify()
+    }
+  }
+  const done = () => {
+    lastProgress = Date.now()
+    queued.delete(u)
+  }
+  u.onend = done
+  u.onerror = done
+  return u
+}
+
+/**
+ * WebKit — Safari и любой браузер на iOS. Он теряет фразу, сказанную сразу после cancel(),
+ * поэтому там предыдущую не обрываем: на iOS слово укладывается в секунду.
+ * А на Android движок дописывает к слову тишину — «3» длится больше секунды, — и без
+ * обрыва очередь копится: голос всё сильнее отстаёт от табло. Там обрываем.
+ */
+const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+const webkit = /iP(hone|ad|od)/.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chromium|Android/.test(ua))
+
+/**
+ * Сказать фразу: в WebKit — в очередь за предыдущей, в остальных — оборвав её.
+ * Если очередь не двигается дольше 2,5 с — она зависла: сбрасываем и говорим чуть позже.
+ */
+function speak(u: SpeechSynthesisUtterance) {
+  const s = synth!
+  const now = Date.now()
+  const stuck = queued.size > 0 && now - lastProgress > 2500
+  const interrupt = !webkit && queued.size > 0
+  if (!queued.size) lastProgress = now
+  if (stuck || interrupt) {
+    s.cancel()
+    queued.clear()
+    lastProgress = now
+  }
+  queued.add(u)
+  if (stuck) setTimeout(() => s.speak(u), 100)
+  else s.speak(u)
+}
+
+function wakeSpeech() {
+  if (!synth || speechAwake) return
+  speechAwake = true
+  try {
+    const u = utter('')
+    u.volume = 0
+    speak(u)
+  } catch {
+    /* не поддерживается */
+  }
+}
+
+/** Сказать фразу после предыдущей. false — речи нет, нужен обычный сигнал. */
+function say(text: string): boolean {
+  if (!synth) return false
+  try {
+    speak(utter(text))
+    return true
+  } catch {
+    return false
+  }
+}
+
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {
   if (mode === 'off' || !ac) return
+  // После речи контекст спит — будим: сигнал прозвучит, как только проснётся.
+  if (ac.state !== 'running' && ac.state !== 'closed') void ac.resume().catch(() => {})
   const t = ac.currentTime + delay
   const o = ac.createOscillator()
   const g = ac.createGain()
@@ -190,6 +304,40 @@ export function countBeep() {
 
 export function changeBeep() {
   tone(1320, 0.55, 0, 0.45)
+  vibrate(250)
+}
+
+/**
+ * Разогреть речь за 2 секунды до отсчёта: после тишины iOS съедает начало первой фразы,
+ * а беззвучное «Ready» на iOS длится до полутора секунд — «3» не должна его ждать.
+ * Беззвучно — громкость 0. Если в очереди уже есть фраза, речь и так тёплая, а разогрев
+ * на Android оборвал бы её: в блоке короче 5 секунд он совпадает с «Rest» или «Work».
+ * Смотрим на свою очередь, а не на speaking — на iOS он врёт.
+ */
+export function warmVoice() {
+  if (mode === 'off' || !synth || queued.size) return
+  try {
+    const u = utter('Ready')
+    u.volume = 0
+    speak(u)
+  } catch {
+    /* не поддерживается */
+  }
+}
+
+/** Отсчёт голосом: «3», «2», «1». Без речи — обычный сигнал. */
+export function countVoice(sec: number) {
+  if (mode === 'off' || !say(String(sec))) return countBeep()
+  vibrate(70)
+}
+
+/**
+ * Начало блока голосом: «Work» или «Rest». Писк здесь не нужен — он заглушил бы слово.
+ * Без речи и на блоках без названия (подготовка) — обычный сигнал.
+ */
+export function changeVoice(t: BlockType) {
+  const word = t === 'work' ? 'Work' : t === 'rest' || t === 'long' ? 'Rest' : null
+  if (mode === 'off' || !word || !say(word)) return changeBeep()
   vibrate(250)
 }
 
