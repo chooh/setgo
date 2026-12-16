@@ -422,3 +422,36 @@ it('зависшую очередь (нет start и end дольше 2,5 с) с
   vi.advanceTimersByTime(100)
   expect(said).toEqual(['3', '2', '1'])
 })
+
+it('фраза тренировки — вместо «Work», голосом своего языка', async () => {
+  const { said, synth } = stubSpeech()
+  const en = { lang: 'en-US', localService: true }
+  const ru = { lang: 'ru-RU', localService: true }
+  synth.getVoices = () => [en, ru] as never
+  const { changeVoice } = await loadVoice()
+  changeVoice('work', { text: 'Приседания, 15 повторений', lang: 'ru' })
+  expect((synth.last as unknown as { voice: unknown }).voice).toBe(ru)
+  changeVoice('rest', null)
+  expect((synth.last as unknown as { voice: unknown }).voice).toBe(en)
+  expect(said).toEqual(['Приседания, 15 повторений', 'Rest'])
+})
+
+it('ручной переход обрывает недосказанное и на iOS; быстрые свайпы не копят очередь', async () => {
+  vi.useFakeTimers()
+  stubUA(IPHONE)
+  const { said, synth } = stubSpeech()
+  const { announce, changeVoice } = await loadVoice()
+  changeVoice('rest', { text: 'Rest. Next: Squats', lang: 'en' })
+  announce({ text: 'Squats, 15 reps', lang: 'en' })
+  announce({ text: 'Rest. Next: Lunge', lang: 'en' })
+  expect(synth.cancel).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(100) // WebKit теряет фразу сразу после cancel() — она чуть позже
+  expect(said).toEqual(['Rest. Next: Squats', 'Rest. Next: Lunge'])
+})
+
+it('с писком ручной переход молчит — сигнал при нём не нужен', async () => {
+  const { said } = stubSpeech()
+  const { announce } = await load()
+  announce({ text: 'Squats, 15 reps', lang: 'en' })
+  expect(said).toEqual([])
+})

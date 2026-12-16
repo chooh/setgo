@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Phrase, SpeechLang } from './announce'
 import type { BlockType } from './workout'
 
 /**
@@ -177,7 +178,7 @@ document.addEventListener('visibilitychange', () => {
 })
 
 /**
- * Голос через Web Speech API: системный английский голос, ничего не скачивается.
+ * Голос через Web Speech API: системный голос языка фразы (обычно английский), ничего не скачивается.
  * Как и AudioContext, на iOS речь заработает, только если первую фразу сказать в жесте
  * пользователя, — поэтому на тапе говорим пустую фразу. После фона — снова.
  *
@@ -188,7 +189,8 @@ document.addEventListener('visibilitychange', () => {
  */
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis
 let speechAwake = false
-let voice: SpeechSynthesisVoice | null = null
+/** Голоса по языкам фраз; null — своего нет, выберет движок по lang. */
+let voices: Partial<Record<SpeechLang, SpeechSynthesisVoice | null>> = {}
 /** Несказанные фразы: Safari теряет onend у фраз, на которые нет ссылок. */
 const queued = new Set<SpeechSynthesisUtterance>()
 /** Звук у речи: фраза началась, а контекст с тех пор не просыпался. */
@@ -196,20 +198,25 @@ let speechOwns = false
 /** Последнее движение очереди (speak в пустую, start, end) — чтобы заметить, что она зависла. */
 let lastProgress = 0
 
-function pickVoice() {
-  const vs = synth?.getVoices() ?? []
-  const en = vs.filter(v => /^en/i.test(v.lang))
-  voice = en.find(v => v.localService && /^en-US/i.test(v.lang)) ?? en.find(v => v.localService) ?? en[0] ?? null
-}
-if (synth) {
-  pickVoice()
-  synth.addEventListener?.('voiceschanged', pickVoice)
-}
+const LOCALES: Record<SpeechLang, string> = { en: 'en-US', ru: 'ru-RU', uk: 'uk-UA' }
 
-function utter(text: string) {
+function voiceFor(lang: SpeechLang) {
+  if (lang in voices) return voices[lang]!
+  const vs = (synth?.getVoices() ?? []).filter(v => v.lang.toLowerCase().startsWith(lang))
+  const locale = LOCALES[lang].toLowerCase()
+  const local = vs.filter(v => v.localService)
+  const v = local.find(v => v.lang.toLowerCase() === locale) ?? local[0] ?? vs[0] ?? null
+  // Список голосов приходит не сразу: пока он пуст, не запоминаем.
+  if (vs.length) voices[lang] = v
+  return v
+}
+synth?.addEventListener?.('voiceschanged', () => (voices = {}))
+
+function utter(text: string, lang: SpeechLang = 'en') {
   const u = new SpeechSynthesisUtterance(text)
+  const voice = voiceFor(lang)
   if (voice) u.voice = voice
-  u.lang = voice?.lang ?? 'en-US'
+  u.lang = voice?.lang ?? LOCALES[lang]
   u.rate = 1.1
   u.onstart = () => {
     lastProgress = Date.now()
@@ -238,13 +245,15 @@ const webkit = /iP(hone|ad|od)/.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chr
 
 /**
  * Сказать фразу: в WebKit — в очередь за предыдущей, в остальных — оборвав её.
+ * cut — оборвать и в WebKit: человек сам листает блоки, недосказанное уже не к месту.
  * Если очередь не двигается дольше 2,5 с — она зависла: сбрасываем и говорим чуть позже.
+ * Чуть позже — и в WebKit после обрыва: фразу сразу после cancel() он теряет.
  */
-function speak(u: SpeechSynthesisUtterance) {
+function speak(u: SpeechSynthesisUtterance, cut = false) {
   const s = synth!
   const now = Date.now()
   const stuck = queued.size > 0 && now - lastProgress > 2500
-  const interrupt = !webkit && queued.size > 0
+  const interrupt = (cut || !webkit) && queued.size > 0
   if (!queued.size) lastProgress = now
   if (stuck || interrupt) {
     s.cancel()
@@ -252,7 +261,8 @@ function speak(u: SpeechSynthesisUtterance) {
     lastProgress = now
   }
   queued.add(u)
-  if (stuck) setTimeout(() => s.speak(u), 100)
+  // Пока ждали, фразу могли сбросить следующим обрывом — тогда она уже не нужна.
+  if (stuck || (interrupt && webkit)) setTimeout(() => queued.has(u) && s.speak(u), 100)
   else s.speak(u)
 }
 
@@ -269,10 +279,10 @@ function wakeSpeech() {
 }
 
 /** Сказать фразу после предыдущей. false — речи нет, нужен обычный сигнал. */
-function say(text: string): boolean {
+function say(text: string, lang?: SpeechLang, cut = false): boolean {
   if (!synth) return false
   try {
-    speak(utter(text))
+    speak(utter(text, lang), cut)
     return true
   } catch {
     return false
@@ -346,13 +356,23 @@ export function countVoice(sec: number) {
 }
 
 /**
- * Начало блока голосом: «Work» или «Rest». Писк здесь не нужен — он заглушил бы слово.
- * Без голоса, без речи и на блоках без названия (подготовка) — обычный сигнал.
+ * Начало блока голосом: фраза тренировки по тексту («Squats, 15 reps»), иначе «Work» или «Rest».
+ * Писк здесь не нужен — он заглушил бы слово.
+ * Без голоса, без речи и на блоках без названия (подготовка интервалов) — обычный сигнал.
  */
-export function changeVoice(t: BlockType) {
+export function changeVoice(t: BlockType, phrase?: Phrase | null) {
   const word = t === 'work' ? 'Work' : t === 'rest' || t === 'long' ? 'Rest' : null
-  if (kind !== 'voice' || !word || !say(word)) return changeBeep()
+  const p = phrase ?? (word ? { text: word, lang: 'en' as const } : null)
+  if (kind !== 'voice' || !p || !say(p.text, p.lang)) return changeBeep()
   vibrate(250)
+}
+
+/**
+ * Фраза о блоке, на который человек перешёл сам (старт, «Готово», свайп) — только голосом:
+ * сигнал при ручном переходе не нужен, а недосказанное о прошлом блоке обрывается.
+ */
+export function announce(phrase: Phrase | null) {
+  if (kind === 'voice' && phrase) say(phrase.text, phrase.lang, true)
 }
 
 export function finishBeep() {

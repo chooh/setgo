@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react'
+import { blockPhrase } from '../announce'
 import { useT } from '../i18n'
-import { changeBeep, changeVoice, countVoice, ensureAudio, useAudioStatus, warmVoice } from '../sound'
+import { announce, changeBeep, changeVoice, countVoice, ensureAudio, useAudioStatus, warmVoice } from '../sound'
 import { WorkoutTimer, resultSeconds } from '../timer'
 import { acquireWakeLock, useWakeLock } from '../wakeLock'
 import { isResultBlock, type Settings } from '../workout'
@@ -38,6 +39,8 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   // Интервал ниже держит finish из первого рендера — это корректно: timer и settings не меняются,
   // пока жив экран (App пересоздаёт его по key), а onFinish берётся из ref.
   const finish = () => finishRef.current(resultSeconds(timer, settings.mode, Date.now()))
+  /** Что сказать голосом о текущем блоке: упражнение или что дальше. У интервалов — null. */
+  const phrase = () => blockPhrase(timer.blocks, timer.idx)
 
   const wake = useWakeLock()
   const audio = useAudioStatus()
@@ -62,7 +65,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
         return
       }
       if (changed) {
-        changeVoice(timer.current.t)
+        changeVoice(timer.current.t, phrase())
         lastBeep.current = null
         fill.restart()
       }
@@ -96,6 +99,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   }
   const next = () => {
     if (!timer.jump(timer.idx + 1, Date.now())) return finish()
+    announce(phrase())
     lastBeep.current = null
     goSignal.current = -1
     fill.restart()
@@ -104,6 +108,7 @@ export function Run({ settings, timer, soundOn, onToggleSound, onChange, onFinis
   }
   const prev = () => {
     timer.back(Date.now())
+    announce(phrase())
     lastBeep.current = null
     goSignal.current = -1
     fill.restart()

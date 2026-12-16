@@ -3,8 +3,9 @@ import { LangProvider } from './i18n'
 import { Done } from './screens/Done'
 import { Run } from './screens/Run'
 import { Setup } from './screens/Setup'
+import { blockPhrase } from './announce'
 import { clearRun, loadRun, saveRun } from './savedRun'
-import { ensureAudio, finishBeep, setSoundKind, setSoundSession, testSound, type SoundKind, type SoundSession } from './sound'
+import { announce, ensureAudio, finishBeep, setSoundKind, setSoundSession, testSound, type SoundKind, type SoundSession } from './sound'
 import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
 import { useAppUpdate } from './update'
@@ -71,6 +72,10 @@ export function App() {
     keepScreenOn(true)
     const timer = new WorkoutTimer(blocks)
     timer.start(Date.now())
+    // Первый блок голосом — здесь, в тапе «Начать»: эффект экрана тренировки в StrictMode
+    // срабатывает дважды, а после перезапуска приложения посреди тренировки сказал бы
+    // о блоке, который давно идёт.
+    announce(blockPhrase(blocks, 0))
     saveRun(settings, timer)
     setScreen({ name: 'run', settings, timer, id: Date.now() })
   }
