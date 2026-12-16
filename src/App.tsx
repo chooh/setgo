@@ -4,7 +4,7 @@ import { Done } from './screens/Done'
 import { Run } from './screens/Run'
 import { Setup } from './screens/Setup'
 import { clearRun, loadRun, saveRun } from './savedRun'
-import { ensureAudio, finishBeep, setSoundMode, testBeep, type SoundMode } from './sound'
+import { ensureAudio, finishBeep, setSoundKind, setSoundSession, testSound, type SoundKind, type SoundSession } from './sound'
 import { usePersistent } from './storage'
 import { WorkoutTimer } from './timer'
 import { useAppUpdate } from './update'
@@ -18,29 +18,48 @@ type Screen =
   | { name: 'done'; settings: Settings; total: number }
 
 const parseSettings = (raw: string): Settings => normalizeSettings(JSON.parse(raw) as Partial<Settings>)
-const parseSoundMode = (raw: string): SoundMode => (raw === 'off' || raw === 'playback' ? raw : 'ambient')
+// Раньше в setgo-sound хранился один режим: 'off' | 'ambient' | 'playback'. Со звуком — значит, писк.
+const parseSoundKind = (raw: string): SoundKind => (raw === 'off' || raw === 'voice' ? raw : 'beep')
+const parseSoundSession = (raw: string): SoundSession => (raw === 'playback' ? raw : 'ambient')
+
+/** Сессия до появления setgo-sound-session: «Всегда» было значением setgo-sound. */
+function oldSoundSession(): SoundSession {
+  try {
+    return localStorage.getItem('setgo-sound') === 'playback' ? 'playback' : 'ambient'
+  } catch {
+    return 'ambient'
+  }
+}
 
 export function App() {
   const [settings, setSettings] = usePersistent<Settings>('setgo-settings', DEFAULTS, parseSettings)
-  const [sound, setSound] = usePersistent<SoundMode>('setgo-sound', 'ambient', parseSoundMode)
-  // Кнопка звука на экране тренировки возвращает последний режим со звуком.
-  const lastAudible = useRef<SoundMode>(sound === 'off' ? 'ambient' : sound)
+  const [sound, setSound] = usePersistent<SoundKind>('setgo-sound', 'beep', parseSoundKind)
+  const [session, setSession] = usePersistent<SoundSession>('setgo-sound-session', oldSoundSession(), parseSoundSession)
+  // Кнопка звука на экране тренировки возвращает последний звук: писк или голос.
+  const lastAudible = useRef<SoundKind>(sound === 'off' ? 'beep' : sound)
   // Приложение могло быть перезапущено посреди тренировки — продолжаем её.
   const [screen, setScreen] = useState<Screen>(() => {
     const restored = loadRun(Date.now())
     return restored?.name === 'run' ? { ...restored, id: Date.now() } : (restored ?? { name: 'setup' })
   })
   const update = useAppUpdate()
-  useEffect(() => setSoundMode(sound), [sound])
+  useEffect(() => setSoundKind(sound), [sound])
+  useEffect(() => setSoundSession(session), [session])
 
-  const changeSound = (m: SoundMode) => {
-    setSound(m)
-    // Сразу, а не в эффекте: проверочный сигнал должен прозвучать в этом же жесте.
-    setSoundMode(m)
-    if (m !== 'off') {
-      lastAudible.current = m
-      testBeep()
+  const changeSound = (k: SoundKind) => {
+    setSound(k)
+    // Сразу, а не в эффекте: образец должен прозвучать в этом же жесте.
+    setSoundKind(k)
+    if (k !== 'off') {
+      lastAudible.current = k
+      testSound()
     }
+  }
+
+  const changeSession = (s: SoundSession) => {
+    setSession(s)
+    setSoundSession(s)
+    testSound()
   }
 
   const start = () => {
@@ -66,6 +85,8 @@ export function App() {
             onStart={start}
             sound={sound}
             onSound={changeSound}
+            session={session}
+            onSession={changeSession}
             onUpdate={update.ready ? update.apply : undefined}
           />
         )}

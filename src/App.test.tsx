@@ -167,38 +167,59 @@ it('AMRAP помнит своё время, интервальный пресе�
   expect(document.querySelector('.fields')!.textContent).toContain('10:15')
 })
 
-it('режим звука: по умолчанию фоновые, выбор сохраняется', () => {
-  // Аудиосессия есть только в Safari 17+: с ней три режима.
+/** Аудиосессия есть только в Safari 17+: с ней второй ряд «Фоном / Всегда». */
+function withAudioSession() {
   Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true })
   onTestFinished(() => void delete (navigator as { audioSession?: unknown }).audioSession)
+}
+
+const checked = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked')
+
+it('звук: по умолчанию писк и «Фоном», выбор сохраняется', () => {
+  withAudioSession()
   render(<App />)
-  expect(screen.getByRole('radio', { name: 'Фоновые' }).getAttribute('aria-checked')).toBe('true')
+  expect(checked('Писк')).toBe('true')
+  expect(checked('Фоном')).toBe('true')
+  fireEvent.click(screen.getByRole('radio', { name: 'Голос' }))
   fireEvent.click(screen.getByRole('radio', { name: 'Всегда' }))
-  expect(screen.getByRole('radio', { name: 'Всегда' }).getAttribute('aria-checked')).toBe('true')
+  expect(checked('Голос')).toBe('true')
+  expect(checked('Всегда')).toBe('true')
   expect(screen.getByText(/музыка из других приложений остановится/)).toBeTruthy()
-  expect(localStorage.getItem('setgo-sound')).toBe('playback')
+  expect(localStorage.getItem('setgo-sound')).toBe('voice')
+  expect(localStorage.getItem('setgo-sound-session')).toBe('playback')
+
+  // Без звука выбирать, как он звучит, незачем.
+  fireEvent.click(screen.getByRole('radio', { name: 'Без звука' }))
+  expect(screen.queryByRole('radiogroup', { name: 'Режим звука' })).toBeNull()
+  expect(screen.getByText('Сигналов не будет.')).toBeTruthy()
 })
 
-it('режим звука без аудиосессии: только «без звука» и «со звуком»', () => {
-  localStorage.setItem('setgo-sound', 'playback')
+it('звук без аудиосессии: только что звучит, без «Фоном / Всегда»', () => {
   render(<App />)
   const sound = within(screen.getByRole('radiogroup', { name: 'Звук' }))
-  expect(sound.getAllByRole('radio').map(r => r.textContent)).toEqual(['Без звука', 'Со звуком'])
-  expect(screen.getByRole('radio', { name: 'Со звуком' }).getAttribute('aria-checked')).toBe('true')
+  expect(sound.getAllByRole('radio').map(r => r.textContent)).toEqual(['Без звука', 'Писк', 'Голос'])
+  expect(screen.queryByRole('radiogroup', { name: 'Режим звука' })).toBeNull()
   expect(screen.getByText(/громкость медиа/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('radio', { name: 'Без звука' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Со звуком' }))
-  expect(localStorage.getItem('setgo-sound')).toBe('ambient')
 })
 
-it('кнопка звука на тренировке возвращает последний режим со звуком', () => {
+it('старый режим «Всегда» становится писком с сессией «Всегда»', () => {
+  withAudioSession()
   localStorage.setItem('setgo-sound', 'playback')
+  render(<App />)
+  expect(checked('Писк')).toBe('true')
+  expect(checked('Всегда')).toBe('true')
+  expect(localStorage.getItem('setgo-sound')).toBe('beep')
+  expect(localStorage.getItem('setgo-sound-session')).toBe('playback')
+})
+
+it('кнопка звука на тренировке возвращает последний звук', () => {
+  localStorage.setItem('setgo-sound', 'voice')
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Начать' }))
   fireEvent.click(screen.getByRole('button', { name: 'Выключить звук' }))
   expect(localStorage.getItem('setgo-sound')).toBe('off')
   fireEvent.click(screen.getByRole('button', { name: 'Включить звук' }))
-  expect(localStorage.getItem('setgo-sound')).toBe('playback')
+  expect(localStorage.getItem('setgo-sound')).toBe('voice')
 })
 
 it('табло: назад, пауза, вперёд и звук', () => {

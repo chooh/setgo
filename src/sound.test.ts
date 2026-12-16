@@ -84,6 +84,13 @@ async function load() {
   return { ...sound, status: () => status.result.current }
 }
 
+/** Модуль звука с выбранным голосом. */
+async function loadVoice() {
+  const sound = await load()
+  sound.setSoundKind('voice')
+  return sound
+}
+
 it('будит звук, прерванный системой (в Safari — состояние interrupted)', async () => {
   const { ensureAudio } = await load()
   ensureAudio()
@@ -211,15 +218,17 @@ it('прерванный контекст не закрывается, пока 
   expect(FakeContext.instances).toHaveLength(1)
 })
 
-it('режим звука выбирает аудиосессию iOS', async () => {
+it('выбор звука задаёт аудиосессию iOS; без звука — всегда ambient', async () => {
   const session = { type: 'auto' }
   vi.stubGlobal('navigator', { audioSession: session, userAgent: '' })
-  const { setSoundMode } = await import('./sound')
-  setSoundMode('playback')
+  const { setSoundKind, setSoundSession } = await import('./sound')
+  setSoundSession('playback')
   expect(session.type).toBe('playback')
-  setSoundMode('ambient')
+  setSoundKind('off')
   expect(session.type).toBe('ambient')
-  setSoundMode('off')
+  setSoundKind('voice')
+  expect(session.type).toBe('playback')
+  setSoundSession('ambient')
   expect(session.type).toBe('ambient')
 })
 
@@ -255,7 +264,7 @@ function stubSpeech() {
 
 it('отсчёт и начало блока — голосом: «3, 2, 1» и «Work» или «Rest»', async () => {
   const { said } = stubSpeech()
-  const { countVoice, changeVoice } = await import('./sound')
+  const { countVoice, changeVoice } = await loadVoice()
   ;[3, 2, 1].forEach(countVoice)
   changeVoice('work')
   changeVoice('rest')
@@ -264,30 +273,51 @@ it('отсчёт и начало блока — голосом: «3, 2, 1» и �
   expect(said).toEqual(['3', '2', '1', 'Work', 'Rest', 'Rest'])
 })
 
-it('без звука голос молчит', async () => {
+it('без звука и с писком голос молчит', async () => {
   const { said } = stubSpeech()
-  const { countVoice, changeVoice, setSoundMode } = await import('./sound')
-  setSoundMode('off')
+  const { countVoice, changeVoice, warmVoice, setSoundKind } = await import('./sound')
+  setSoundKind('off')
+  countVoice(3)
+  changeVoice('work')
+  setSoundKind('beep')
+  warmVoice()
   countVoice(3)
   changeVoice('work')
   expect(said).toEqual([])
 })
 
+it('образец при выборе: голос говорит «Work», писк — сигнал', async () => {
+  const { said } = stubSpeech()
+  const { testSound, setSoundKind } = await load()
+  act(tap)
+  const osc = vi.spyOn(FakeContext.instances[0]!, 'createOscillator')
+  testSound()
+  expect(said).toEqual([])
+  expect(osc).toHaveBeenCalledOnce()
+  setSoundKind('voice')
+  testSound()
+  expect(said).toEqual(['Work'])
+  expect(osc).toHaveBeenCalledOnce()
+})
+
 it('перед отсчётом речь разогревается беззвучно', async () => {
   const { said, synth } = stubSpeech()
-  const { warmVoice, setSoundMode } = await import('./sound')
+  const { warmVoice, setSoundKind } = await loadVoice()
   warmVoice()
   expect(said).toHaveLength(1)
   expect((synth.last as unknown as { volume: number }).volume).toBe(0)
 
-  setSoundMode('off')
+  setSoundKind('off')
   warmVoice()
   expect(said).toHaveLength(1)
 })
 
-it('речь будится тапом один раз, после фона — снова', async () => {
+it('речь будится тапом один раз, после фона — снова; с писком — не будится', async () => {
   const { said } = stubSpeech()
-  await load()
+  const { setSoundKind } = await load()
+  tap()
+  expect(said).toEqual([]) // пустая фраза забрала бы у сигналов аудиосессию iOS
+  setSoundKind('voice')
   tap()
   tap()
   expect(said).toEqual([''])
@@ -303,7 +333,7 @@ const stubUA = (ua: string) => vi.spyOn(navigator, 'userAgent', 'get').mockRetur
 it('на iOS не обрывает предыдущую фразу, даже если речь «звучит», — ставит в очередь', async () => {
   stubUA(IPHONE)
   const { said, synth } = stubSpeech()
-  const { countVoice, changeVoice } = await import('./sound')
+  const { countVoice, changeVoice } = await loadVoice()
   synth.speaking = true // на iOS бывает true и после конца фразы
   countVoice(2)
   countVoice(1)
@@ -315,7 +345,7 @@ it('на iOS не обрывает предыдущую фразу, даже е�
 /** Речь сказала фразу и забрала аудиосессию: контекст прерван. */
 async function afterSpeech() {
   const { synth } = stubSpeech()
-  const sound = await load()
+  const sound = await loadVoice()
   act(tap)
   const ctx = FakeContext.instances[0]!
   act(() => {
@@ -352,7 +382,7 @@ it('сигнал будит контекст, уснувший после реч
 it('на Android обрывает недоговорённую фразу — иначе голос отстаёт от табло', async () => {
   stubUA(ANDROID)
   const { said, synth } = stubSpeech()
-  const { countVoice, changeVoice } = await import('./sound')
+  const { countVoice, changeVoice } = await loadVoice()
   countVoice(3)
   expect(synth.cancel).not.toHaveBeenCalled()
   countVoice(2) // «3» ещё звучит: движок дописал к слову тишину
@@ -366,7 +396,7 @@ it('на Android обрывает недоговорённую фразу — и
 it('разогрев не обрывает недоговорённую фразу: в коротком блоке он совпадает с «Rest»', async () => {
   stubUA(ANDROID)
   const { said, synth } = stubSpeech()
-  const { changeVoice, warmVoice } = await import('./sound')
+  const { changeVoice, warmVoice } = await loadVoice()
   changeVoice('rest')
   warmVoice()
   expect(synth.cancel).not.toHaveBeenCalled()
@@ -381,7 +411,7 @@ it('зависшую очередь (нет start и end дольше 2,5 с) с
   vi.useFakeTimers()
   stubUA(IPHONE)
   const { said, synth } = stubSpeech()
-  const { countVoice } = await import('./sound')
+  const { countVoice } = await loadVoice()
   countVoice(3) // на iOS повисла: ни start, ни end
   vi.advanceTimersByTime(1000)
   countVoice(2)

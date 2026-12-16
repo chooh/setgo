@@ -16,13 +16,15 @@ import type { BlockType } from './workout'
  * Именно тап (click): свайп или прокрутку iOS жестом не считает, и новый контекст
  * остался бы немым до настоящего тапа.
  *
- * Режим звука выбирает аудиосессию iOS (navigator.audioSession, iOS 17+):
+ * Звук выбирается двумя настройками. Что звучит: ничего, писк или голос. И аудиосессия iOS
+ * (navigator.audioSession, iOS 17+):
  * - ambient — сигналы смешиваются с музыкой других приложений (Spotify и т. п.),
  *   но в беззвучном режиме их не слышно;
  * - playback — слышно и в беззвучном режиме, но музыка других приложений останавливается.
  * Совместить «слышно в беззвучном» и «не прерывать музыку» веб-приложению на iOS нельзя.
  */
-export type SoundMode = 'off' | 'ambient' | 'playback'
+export type SoundKind = 'off' | 'beep' | 'voice'
+export type SoundSession = 'ambient' | 'playback'
 
 let ac: AudioContext | null = null
 /** Приложение уходило в фон — контекст мог онеметь, первый тап заменит его новым. */
@@ -32,7 +34,8 @@ let stale = false
  * «работает»: иначе мелькнёт подсказка «звук выключен» и тап уйдёт на её починку, а не в паузу.
  */
 let renewing: AudioContext | null = null
-let mode: SoundMode = 'ambient'
+let kind: SoundKind = 'beep'
+let session: SoundSession = 'ambient'
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach(l => l())
 
@@ -54,12 +57,21 @@ export function hasAudioSession() {
   return !!audioSession()
 }
 
-export function setSoundMode(m: SoundMode) {
-  mode = m
+export function setSoundKind(k: SoundKind) {
+  kind = k
+  applySession()
+}
+
+export function setSoundSession(s: SoundSession) {
+  session = s
+  applySession()
+}
+
+function applySession() {
   // «Без звука» — тоже ambient: не держать сессию, которая прерывает чужую музыку.
-  const session = audioSession()
+  const as = audioSession()
   try {
-    if (session) session.type = m === 'playback' ? 'playback' : 'ambient'
+    if (as) as.type = kind === 'off' ? 'ambient' : session
   } catch {
     /* не поддерживается */
   }
@@ -103,7 +115,8 @@ function renew(Ctx: typeof AudioContext, old: AudioContext) {
 
 /** tap — жест точно засчитан браузером (click): можно заменить онемевший после фона контекст. */
 function wake(tap: boolean) {
-  if (tap) wakeSpeech()
+  // Пустая фраза забирает у сигналов аудиосессию iOS — будим речь, только если звучит голос.
+  if (tap && kind === 'voice') wakeSpeech()
   const Ctx = audioCtor()
   if (!Ctx) return
   if (tap && stale) {
@@ -267,7 +280,7 @@ function say(text: string): boolean {
 }
 
 function tone(freq: number, dur: number, delay = 0, vol = 0.4, type: OscillatorType = 'square') {
-  if (mode === 'off' || !ac) return
+  if (kind === 'off' || !ac) return
   // После речи контекст спит — будим: сигнал прозвучит, как только проснётся.
   if (ac.state !== 'running' && ac.state !== 'closed') void ac.resume().catch(() => {})
   const t = ac.currentTime + delay
@@ -292,8 +305,9 @@ function vibrate(pattern: number | number[]) {
   }
 }
 
-/** Короткий сигнал при включении звука — сразу слышно, работает ли он. */
-export function testBeep() {
+/** Образец при выборе звука — сразу слышно, работает ли он: короткий сигнал или «Work». */
+export function testSound() {
+  if (kind === 'voice' && say('Work')) return
   tone(1320, 0.12, 0, 0.35)
 }
 
@@ -315,7 +329,7 @@ export function changeBeep() {
  * Смотрим на свою очередь, а не на speaking — на iOS он врёт.
  */
 export function warmVoice() {
-  if (mode === 'off' || !synth || queued.size) return
+  if (kind !== 'voice' || !synth || queued.size) return
   try {
     const u = utter('Ready')
     u.volume = 0
@@ -325,19 +339,19 @@ export function warmVoice() {
   }
 }
 
-/** Отсчёт голосом: «3», «2», «1». Без речи — обычный сигнал. */
+/** Отсчёт голосом: «3», «2», «1». Без голоса или без речи — обычный сигнал. */
 export function countVoice(sec: number) {
-  if (mode === 'off' || !say(String(sec))) return countBeep()
+  if (kind !== 'voice' || !say(String(sec))) return countBeep()
   vibrate(70)
 }
 
 /**
  * Начало блока голосом: «Work» или «Rest». Писк здесь не нужен — он заглушил бы слово.
- * Без речи и на блоках без названия (подготовка) — обычный сигнал.
+ * Без голоса, без речи и на блоках без названия (подготовка) — обычный сигнал.
  */
 export function changeVoice(t: BlockType) {
   const word = t === 'work' ? 'Work' : t === 'rest' || t === 'long' ? 'Rest' : null
-  if (mode === 'off' || !word || !say(word)) return changeBeep()
+  if (kind !== 'voice' || !word || !say(word)) return changeBeep()
   vibrate(250)
 }
 

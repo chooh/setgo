@@ -1,8 +1,8 @@
-import type { SoundMode } from './sound'
+import type { SoundKind, SoundSession } from './sound'
 import type { BlockType, NumKey, PresetId } from './workout'
 import type { Limb, ParseErrorCode } from './workoutFormat'
 
-type SoundModeText = { label: string; note: string }
+type SoundSessionText = { label: string; note: string }
 
 export type Dict = {
   title: string
@@ -24,9 +24,14 @@ export type Dict = {
   errorAt: (line: number, message: string) => string
   parseErrors: Record<ParseErrorCode, string>
   sound: string
-  soundModes: Record<SoundMode, SoundModeText>
-  /** Единственный режим со звуком там, где нет аудиосессии (Android, десктоп). */
-  soundMedia: SoundModeText
+  /** Что звучит: ничего, писк или голос. */
+  soundKinds: Record<SoundKind, string>
+  soundOffNote: string
+  /** Второй ряд выбора звука, только на iOS: смешиваться с музыкой или звучать всегда. */
+  soundSession: string
+  soundSessions: Record<SoundSession, SoundSessionText>
+  /** Там, где нет аудиосессии (Android, десктоп), звук идёт через громкость медиа. */
+  soundMediaNote: string
   start: string
   installBanner: string
   install: string
@@ -133,12 +138,14 @@ const ru: Dict = {
     empty: 'нет ни одного блока «## A»',
   },
   sound: 'Звук',
-  soundModes: {
-    off: { label: 'Без звука', note: 'Сигналов не будет.' },
-    ambient: { label: 'Фоновые', note: 'Смешиваются с музыкой из других приложений. В беззвучном режиме не слышно.' },
+  soundKinds: { off: 'Без звука', beep: 'Писк', voice: 'Голос' },
+  soundOffNote: 'Сигналов не будет.',
+  soundSession: 'Режим звука',
+  soundSessions: {
+    ambient: { label: 'Фоном', note: 'Смешиваются с музыкой из других приложений. В беззвучном режиме не слышно.' },
     playback: { label: 'Всегда', note: 'Слышно и в беззвучном режиме, но музыка из других приложений остановится.' },
   },
-  soundMedia: { label: 'Со звуком', note: 'Сигналы идут через громкость медиа, как музыка и видео. Не слышно — прибавьте её кнопками громкости.' },
+  soundMediaNote: 'Сигналы идут через громкость медиа, как музыка и видео. Не слышно — прибавьте её кнопками громкости.',
   start: 'Начать',
   installBanner: 'SetGo как приложение',
   install: 'Установить',
@@ -232,12 +239,14 @@ const en: Dict = {
     empty: 'no blocks “## A”',
   },
   sound: 'Sound',
-  soundModes: {
-    off: { label: 'Silent', note: 'No signals.' },
+  soundKinds: { off: 'Silent', beep: 'Beep', voice: 'Voice' },
+  soundOffNote: 'No signals.',
+  soundSession: 'Sound mode',
+  soundSessions: {
     ambient: { label: 'Background', note: 'Mixes with music from other apps. Not heard in silent mode.' },
     playback: { label: 'Always', note: 'Heard even in silent mode, but music from other apps will stop.' },
   },
-  soundMedia: { label: 'On', note: 'Signals play at media volume, like music and video. Can’t hear them? Turn it up with the volume buttons.' },
+  soundMediaNote: 'Signals play at media volume, like music and video. Can’t hear them? Turn it up with the volume buttons.',
   start: 'Start',
   installBanner: 'SetGo as an app',
   install: 'Install',
@@ -331,12 +340,14 @@ const ro: Dict = {
     empty: 'niciun bloc „## A”',
   },
   sound: 'Sunet',
-  soundModes: {
-    off: { label: 'Fără sunet', note: 'Nu vor fi semnale.' },
+  soundKinds: { off: 'Fără sunet', beep: 'Bip', voice: 'Voce' },
+  soundOffNote: 'Nu vor fi semnale.',
+  soundSession: 'Mod sunet',
+  soundSessions: {
     ambient: { label: 'De fundal', note: 'Se amestecă cu muzica din alte aplicații. Nu se aude în modul silențios.' },
     playback: { label: 'Mereu', note: 'Se aude și în modul silențios, dar muzica din alte aplicații se va opri.' },
   },
-  soundMedia: { label: 'Cu sunet', note: 'Semnalele folosesc volumul media, ca muzica și video. Nu se aud? Mărește-l din butoanele de volum.' },
+  soundMediaNote: 'Semnalele folosesc volumul media, ca muzica și video. Nu se aud? Mărește-l din butoanele de volum.',
   start: 'Începe',
   installBanner: 'SetGo ca aplicație',
   install: 'Instalează',
@@ -430,12 +441,14 @@ const de: Dict = {
     empty: 'kein Block „## A“',
   },
   sound: 'Ton',
-  soundModes: {
-    off: { label: 'Stumm', note: 'Keine Signale.' },
+  soundKinds: { off: 'Stumm', beep: 'Piepton', voice: 'Stimme' },
+  soundOffNote: 'Keine Signale.',
+  soundSession: 'Tonmodus',
+  soundSessions: {
     ambient: { label: 'Im Hintergrund', note: 'Mischt sich mit Musik aus anderen Apps. Im Stumm-Modus nicht hörbar.' },
     playback: { label: 'Immer', note: 'Auch im Stumm-Modus hörbar, aber Musik aus anderen Apps wird angehalten.' },
   },
-  soundMedia: { label: 'An', note: 'Signale nutzen die Medienlautstärke wie Musik und Videos. Nicht zu hören? Mit den Lautstärketasten erhöhen.' },
+  soundMediaNote: 'Signale nutzen die Medienlautstärke wie Musik und Videos. Nicht zu hören? Mit den Lautstärketasten erhöhen.',
   start: 'Starten',
   installBanner: 'SetGo als App',
   install: 'Installieren',
@@ -529,12 +542,14 @@ const es: Dict = {
     empty: 'no hay ningún bloque «## A»',
   },
   sound: 'Sonido',
-  soundModes: {
-    off: { label: 'Sin sonido', note: 'No habrá señales.' },
+  soundKinds: { off: 'Sin sonido', beep: 'Pitido', voice: 'Voz' },
+  soundOffNote: 'No habrá señales.',
+  soundSession: 'Modo de sonido',
+  soundSessions: {
     ambient: { label: 'De fondo', note: 'Se mezcla con la música de otras apps. No se oye en modo silencio.' },
     playback: { label: 'Siempre', note: 'Se oye también en modo silencio, pero la música de otras apps se detendrá.' },
   },
-  soundMedia: { label: 'Con sonido', note: 'Las señales usan el volumen multimedia, como la música y los vídeos. ¿No se oyen? Súbelo con los botones de volumen.' },
+  soundMediaNote: 'Las señales usan el volumen multimedia, como la música y los vídeos. ¿No se oyen? Súbelo con los botones de volumen.',
   start: 'Empezar',
   installBanner: 'SetGo como app',
   install: 'Instalar',
@@ -629,12 +644,14 @@ const fr: Dict = {
     empty: 'aucun bloc « ## A »',
   },
   sound: 'Son',
-  soundModes: {
-    off: { label: 'Muet', note: 'Aucun signal.' },
+  soundKinds: { off: 'Muet', beep: 'Bip', voice: 'Voix' },
+  soundOffNote: 'Aucun signal.',
+  soundSession: 'Mode du son',
+  soundSessions: {
     ambient: { label: 'En fond', note: 'Se mélange à la musique des autres apps. Inaudible en mode silencieux.' },
     playback: { label: 'Toujours', note: 'Audible même en mode silencieux, mais la musique des autres apps s’arrêtera.' },
   },
-  soundMedia: { label: 'Avec son', note: 'Les signaux utilisent le volume multimédia, comme la musique et les vidéos. Inaudibles ? Montez-le avec les boutons de volume.' },
+  soundMediaNote: 'Les signaux utilisent le volume multimédia, comme la musique et les vidéos. Inaudibles ? Montez-le avec les boutons de volume.',
   start: 'Démarrer',
   installBanner: 'SetGo comme app',
   install: 'Installer',
@@ -728,12 +745,14 @@ const it: Dict = {
     empty: 'nessun blocco «## A»',
   },
   sound: 'Suono',
-  soundModes: {
-    off: { label: 'Muto', note: 'Nessun segnale.' },
+  soundKinds: { off: 'Muto', beep: 'Bip', voice: 'Voce' },
+  soundOffNote: 'Nessun segnale.',
+  soundSession: 'Modalità audio',
+  soundSessions: {
     ambient: { label: 'Sottofondo', note: 'Si mescola alla musica di altre app. Non si sente in modalità silenziosa.' },
     playback: { label: 'Sempre', note: 'Si sente anche in modalità silenziosa, ma la musica di altre app si fermerà.' },
   },
-  soundMedia: { label: 'Con suono', note: 'I segnali usano il volume multimediale, come musica e video. Non si sentono? Alzalo con i tasti del volume.' },
+  soundMediaNote: 'I segnali usano il volume multimediale, come musica e video. Non si sentono? Alzalo con i tasti del volume.',
   start: 'Inizia',
   installBanner: 'SetGo come app',
   install: 'Installa',
@@ -827,12 +846,14 @@ const pl: Dict = {
     empty: 'brak bloku „## A”',
   },
   sound: 'Dźwięk',
-  soundModes: {
-    off: { label: 'Bez dźwięku', note: 'Sygnałów nie będzie.' },
+  soundKinds: { off: 'Bez dźwięku', beep: 'Pisk', voice: 'Głos' },
+  soundOffNote: 'Sygnałów nie będzie.',
+  soundSession: 'Tryb dźwięku',
+  soundSessions: {
     ambient: { label: 'W tle', note: 'Miesza się z muzyką z innych aplikacji. W trybie cichym niesłyszalne.' },
     playback: { label: 'Zawsze', note: 'Słychać nawet w trybie cichym, ale muzyka z innych aplikacji się zatrzyma.' },
   },
-  soundMedia: { label: 'Z dźwiękiem', note: 'Sygnały korzystają z głośności multimediów, jak muzyka i wideo. Nie słychać? Podgłośnij przyciskami głośności.' },
+  soundMediaNote: 'Sygnały korzystają z głośności multimediów, jak muzyka i wideo. Nie słychać? Podgłośnij przyciskami głośności.',
   start: 'Start',
   installBanner: 'SetGo jako aplikacja',
   install: 'Zainstaluj',
@@ -926,12 +947,14 @@ const uk: Dict = {
     empty: 'немає жодного блоку «## A»',
   },
   sound: 'Звук',
-  soundModes: {
-    off: { label: 'Без звуку', note: 'Сигналів не буде.' },
-    ambient: { label: 'Фонові', note: 'Змішуються з музикою з інших застосунків. У беззвучному режимі не чути.' },
+  soundKinds: { off: 'Без звуку', beep: 'Писк', voice: 'Голос' },
+  soundOffNote: 'Сигналів не буде.',
+  soundSession: 'Режим звуку',
+  soundSessions: {
+    ambient: { label: 'Фоном', note: 'Змішуються з музикою з інших застосунків. У беззвучному режимі не чути.' },
     playback: { label: 'Завжди', note: 'Чути й у беззвучному режимі, але музика з інших застосунків зупиниться.' },
   },
-  soundMedia: { label: 'Зі звуком', note: 'Сигнали йдуть через гучність медіа, як музика й відео. Не чути — додайте її кнопками гучності.' },
+  soundMediaNote: 'Сигнали йдуть через гучність медіа, як музика й відео. Не чути — додайте її кнопками гучності.',
   start: 'Почати',
   installBanner: 'SetGo як застосунок',
   install: 'Встановити',

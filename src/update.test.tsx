@@ -37,7 +37,7 @@ it('готовая новая версия: apply перезагружает н�
 })
 
 it('экран настройки показывает «Обновить», только когда есть новая версия', () => {
-  const props = { settings: DEFAULTS, onChange: () => {}, onStart: () => {}, sound: 'ambient' as const, onSound: () => {} }
+  const props = { settings: DEFAULTS, onChange: () => {}, onStart: () => {}, sound: 'beep' as const, onSound: () => {}, session: 'ambient' as const, onSession: () => {} }
   const { rerender } = render(<Setup {...props} />)
   expect(screen.queryByText('Доступна новая версия')).toBeNull()
   const onUpdate = vi.fn()
